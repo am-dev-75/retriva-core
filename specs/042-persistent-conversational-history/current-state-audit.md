@@ -5,6 +5,12 @@ read-only audit that precedes the Spec 042 governance pack.  It is
 supplementary evidence and does not weaken the normative
 `spec.md`.
 
+Revision 1 note (2026-11-11): the owner accepted this audit in
+principle and returned the pack as CHANGES_REQUESTED.  The evidence
+below is unchanged.  Phase 0 recommendations are superseded by owner
+decisions D-1..D-20 in the revised `spec.md` / ADR-046; this file is
+kept for provenance and cross-reference only.
+
 Method: inspection of the committed source at the HEADs below.  No
 live stack, no Docker, no production transcripts, no tenant data, no
 external provider, and no Qdrant access were used.  Examples are

@@ -1,8 +1,7 @@
 # Spec 042 — Persistent Conversational History for Retriva Chat Sessions
 
-Status: **PROPOSED** (Phase 0 governance pack; no implementation
-authorized)
-Number: 042 (project-wide specification sequence, Constitution v1.2 §43)
+Status: **CHANGES_REQUESTED** — Revision 1 (2026-11-11)
+Number: 042 (project-wide specification sequence; unchanged)
 Repository: `retriva-core` (primary platform ownership)
 Companion ADR: `retriva-core/docs/adr/adr-046-persistent-conversational-history.md`
 Governing authority: `retriva-core/.agent/rules/retriva-constitution.md`
@@ -12,23 +11,28 @@ Related: ADR-0001, Spec 001, Spec 040 (both routing addenda),
 Spec 024 / ADR-029, Spec 028 / ADR-033, Spec 025 / ADR-030,
 CRM ADR-018 / ADR-029, Spec 019–023, Spec 038 §12, Spec 041.
 
-## 1. Problem
+Owner decision record: Spec 042 and ADR-046 were returned
+**CHANGES_REQUESTED** on 2026-11-11.  The owner decisions D-1..D-20 in
+§20 are now recorded as accepted owner decisions *inside this pack*.
+The pack itself is **not accepted** and implementation is **not
+authorized** until the owner records `Accept` (or `Accept with
+changes` and the revised pack is explicitly `ACCEPTED`).  The registry
+entry remains `status: proposed` because the registry vocabulary has
+no changes-requested value; the dated revision is recorded here and in
+the registry notes.  The accepted current-state audit is preserved in
+`current-state-audit.md` (Revision 1 note only).
 
-Retriva today has no product-level conversational memory.  The verified
-current-state audit (`current-state-audit.md`) establishes:
+## 1. Problem and accepted current state
 
-- plain RAG uses only the current user message;
-- the Gateway agent loop retains assistant/tool messages only inside one
-  turn;
-- ordinary WebUI chat does not send a stable session id;
-- the visible transcript and the routing switch are browser-memory only;
-- no conversation/message store exists;
-- workflow registries, confirmations, import-batch context, attachments,
-  artifacts, and jobs are deterministic typed state, not prior prose.
-
-Users therefore cannot ask natural follow-ups such as “E la seconda
-parte?”, “Ripetilo in inglese”, or “Qual era l’azienda citata prima?”
-and cannot resume a conversation after a reload.
+Retriva has no product-level conversational memory.  The verified
+audit establishes: plain RAG uses only the current user message; the
+agent loop retains assistant/tool messages only within one turn;
+ordinary WebUI chat does not send a stable session id; the transcript
+and switch are browser-memory only; no conversation/message store
+exists; and workflow registries, confirmations, import-batch context,
+attachments, artifacts, and jobs are deterministic typed state, not
+prior prose.  Users cannot ask natural follow-ups or resume after a
+reload.
 
 ## 2. Goals
 
@@ -38,8 +42,7 @@ and cannot resume a conversation after a reload.
 4. Bounded prior-turn context for plain RAG and the agent loop.
 5. Context-aware query rewriting for elliptical RAG follow-ups.
 6. Deterministic context-window budgeting and optional summarization.
-7. User controls: new chat, list/resume, rename (if accepted),
-   delete/expire per policy.
+7. User controls: new chat, list/resume, rename, archive, delete/expire.
 8. Retention, privacy, security, audit, backup/restore, tenant isolation.
 9. Safe compatibility with attachments, artifacts, jobs, workflow
    context, import batches, confirmations, streaming, and typed tools.
@@ -49,12 +52,13 @@ and cannot resume a conversation after a reload.
 - No change to the deterministic safety layer's authority or vocabulary.
 - No conversation-based authorization, confirmation, tenant selection,
   or permission grant.
-- No transcript storage in Qdrant, Redis, browser localStorage, or a
-  process-memory authority.
-- No cross-tenant or public sharing by default.
+- No transcript storage in Qdrant, Redis, browser storage, or process
+  memory as authority.
+- No sharing in the initial release; no public conversation.
 - No hidden chain-of-thought storage or replay.
-- No production rollout in Phase 0.
-- No change to the OpenAI-compatible Core pass-through contract.
+- No legal hold in the initial release; no ordinary support/admin
+  transcript access.
+- No implementation in this revision.
 
 ## 4. Invariants
 
@@ -64,240 +68,235 @@ I1. **Conversation context is untrusted data.**  Prior user and
     guard, provide an idempotency key or expected version, or replace
     resource-state checks.
 
-I2. **One authority per concern.**  PostgreSQL is the conversation
+I2. **One authority per concern.**  PostgreSQL `chat` is the conversation
     authority; the typed workflow registry remains the routing/guard
-    authority; attachments/artifacts/jobs remain separately owned
-    resources; Qdrant remains the vector authority.
+    authority; attachments/artifacts/jobs remain separately owned;
+    Qdrant remains the vector authority.
 
 I3. **Bounded by construction.**  No complete lifetime transcript is
-    ever sent to a model.  A deterministic recent window plus an
-    optional versioned summary is the maximum.
+    sent to a model.  A deterministic recent window plus an optional
+    versioned summary is the maximum.
 
 I4. **Tenant isolation fails closed.**  Every tenant-owned row carries
     `tenant_id` from the first migration and is protected by
     `ENABLE` + `FORCE ROW LEVEL SECURITY` keyed on
     `app.current_tenant`.
 
-I5. **Additive compatibility.**  Existing stateless `/api/v2/chat`
-    callers keep their behavior; persistent mode is explicit.
+I5. **Additive compatibility.**  `/api/v2/chat` remains stateless and
+    byte-compatible; persistent mode is a separate explicit contract.
 
 I6. **No content leakage.**  Logs, metrics, and audit summaries never
     contain transcript text, prompts, summaries, attachments, secrets,
     or provider payloads.
 
-I7. **Deletion is real.**  Retention and deletion are explicit; no
-    perpetual retention by default; purge is a controlled privileged
-    path, not a runtime hard delete.
+I7. **Deletion is real.**  Retention and deletion are explicit; purge is
+    a controlled privileged path, never a runtime hard delete.
 
-I8. **The visible transcript is authoritative for users.**  Summaries
-    and model-context omissions never silently replace or hide the
+I8. **Visible transcript is authoritative for users.**  Summaries and
+    model-context omissions never silently replace or hide the
     authorized visible transcript.
 
-## 5. Domain model
+## 5. Responsibility split (correction 2.1)
 
-### 5.1 Conversation
+**Core PostgreSQL/platform layer** owns: `chat` schema migrations,
+repositories, RLS, retention primitives, history-assembly primitives,
+and provider-neutral rewrite/summary transport.  It does not own
+public conversation routing or final prompt policy.
 
-A tenant-owned chat session:
+**Gateway** owns: trusted principal and tenant resolution; the public
+conversation APIs; final prompt and routing policy; passing only
+server-loaded authorized history; and the deterministic
+workflow/confirmation separation.  It is the product session and
+security boundary (ADR-0001).
 
-- `conversation_id` — opaque server-issued identifier (`conv_<uuid>`),
-  never a correlation id;
-- `tenant_id`;
-- `owner_principal_id`;
-- optional bounded `title`;
-- lifecycle state: `active`, `archived`, `expired`, `deleted`;
-- `created_at`, `updated_at`, `last_message_at`;
-- `expires_at`, `purge_after`;
-- `history_policy_version`;
-- `summary_version` (0 = none);
-- accepted KB/filter context reference (trusted, not client-authoritative);
-- `row_version` for optimistic concurrency;
-- audit lineage.
+**WebUI** holds opaque conversation ids and renders authorized server
+state.  It never supplies authoritative prior messages.
 
-### 5.2 Turn / message
+Core's generic OpenAI-compatible `/v1/chat/completions` endpoint remains
+a separate stateless proxy; it is not the public conversation authority
+and cannot attach to a Retriva conversation without Gateway
+authorization.
 
-Append-only records with:
+## 6. Domain model
 
-- `message_id` (`msg_<uuid>`), `tenant_id`, `conversation_id`;
-- `sequence_number` (monotonic per conversation);
-- role: `user`, `assistant`, `tool`, `system_context`;
-- content or bounded structured payload;
-- `content_sha256`, character/token counts;
-- status: `pending`, `streaming`, `complete`, `failed`, `cancelled`;
-- `error_code` for failed turns;
-- trusted actor attribution (attribution only, never authority);
-- model/provider/prompt version where allowed;
-- KB/filter references;
-- parent/completion reference;
-- redaction/safety metadata;
-- `client_idempotency_key` for user sends;
-- audit correlation.
+### 6.1 Conversation
 
-No hidden chain-of-thought is stored.  Tool turns store only the
-accepted structured input/output needed for continuity and audit, with
-secrets and excessive payloads removed.
+Tenant-owned session with: opaque `conversation_id` (`conv_<uuid>`);
+`tenant_id`; `owner_principal_id`; optional bounded `title`; lifecycle
+`active`, `archived`, `expired`, `deleted`; `created_at`, `updated_at`;
+`last_user_activity_at` (the retention clock); `expires_at`;
+`purge_after`; `deleted_at`; `history_policy_version`; `summary_version`;
+an optional UI-default KB/filter context (never authoritative for old
+turns); `row_version`; audit lineage.  No correlation id is a durable
+identity.
 
-### 5.3 Conversation summary / checkpoint
+### 6.2 Turn / message
 
-A bounded, versioned derived artifact:
+Append-only records with: `message_id` (`msg_<uuid>`), tenant,
+conversation, `sequence_number`; role `user`, `assistant`, `tool`, or
+`system_context`; user-visible content or bounded structured payload;
+`content_sha256`; character/token counts; status `pending`,
+`streaming`, `complete`, `failed`, `cancelled`; error code; trusted
+actor attribution; model/provider/prompt version where allowed;
+per-turn KB/filter snapshot; parent/completion reference;
+`client_idempotency_key`; redaction metadata; audit correlation.
 
-- distinguishable from the original transcript;
-- records source sequence range and source message hashes;
-- regenerable or supersedable;
-- preserves unresolved goals, named entities, decisions, constraints,
-  and references needed for continuity;
-- excludes secrets, raw attachments, and chain-of-thought;
-- is never authorization evidence;
-- never silently replaces the visible transcript.
+User and assistant messages store complete user-visible content.  Tool
+turns store only minimized typed call/result summaries and resource
+references; they never store chain-of-thought, hidden reasoning,
+secrets, raw provider payloads, or large attachment/document bodies.
+Allow-listed tool fields and size limits are in §12.
 
-## 6. Storage authority — PostgreSQL and schema placement
+### 6.3 Conversation summary/checkpoint
 
-PostgreSQL is the authoritative store.  WebUI localStorage, Gateway
-process memory, Redis, Qdrant, and Core's session SQLite store are
-explicitly not conversation authorities.
+A bounded, versioned derived artifact with statuses `PENDING`, `READY`,
+`FAILED`, `SUPERSEDED`; source sequence range and source message hashes;
+regenerable/supersedable; preserves unresolved goals, named entities,
+decisions, constraints, and references; excludes secrets, raw
+attachments, and chain-of-thought; never authorization evidence; never
+replaces the visible transcript.  If a source message is deleted,
+redacted, or becomes unauthorized, every dependent summary is excluded
+and regenerated or superseded (correction 2.6).
 
-### 6.1 Placement options (owner decision 1)
+### 6.4 Access
 
-**Option A — Core-owned `chat` schema (recommended).**
-The schema, migrations, roles, and APIs live in the Apache-2.0 Core
-platform.  It reuses `core.*` migration streams, the shared
-`platform.schema_migrations` ledger, the `retriva_migrator` ownership
-model, the `retriva_core` runtime role, and the existing fail-closed RLS
-conventions.  It keeps a platform feature out of the proprietary
-`pro.crm` extension (Constitution §45), keeps backup/restore and
-tenant isolation in one platform authority, and avoids a Pro runtime
-dependency for an Apache-2.0 surface.  Cost: the Gateway and WebUI must
-call Core conversation APIs; Core gains a new platform schema and
-retention workload.
+Conversations are private to the creating trusted principal by default
+(D-2).  The initial release creates no sharing table and no
+`conversation_access`; ownership is enforced by the trusted
+`owner_principal_id` plus tenant.  Future sharing requires a separate
+governed change.
 
-**Option B — CRM-assistant-owned schema (`pro.crm`).**
-The schema lives in the CRM extension.  It reuses the CRM migration
-runner, `audit.events`, and CRM runtime roles.  Cost: a core Apache-2.0
-chat feature would depend on the proprietary extension, violating the
-licensing boundary intent (§45); Core/Gateway would need a Pro
-dependency or a proxy; backup, retention, and RLS would follow the
-CRM roles, and the chat feature would ship with Pro.
+## 7. Storage authority and migration (D-1, correction 2.1)
 
-**Option C — another governed authority.**
-A new database/service (for example a dedicated conversation service).
-Cost: a new tenancy, role, backup, readiness, and migration model; no
-accepted platform reason; higher operational surface.
+PostgreSQL is authoritative.  The feature uses a **Core-owned `chat`
+schema** and a **`core.chat` migration stream**.  Core owns migrations,
+repositories, RLS, retention primitives, history-assembly primitives,
+and provider-neutral rewrite/summary transport.  Gateway, Redis, WebUI
+memory/local storage, Qdrant, and Core session SQLite are not
+conversation authorities.
 
-**Recommendation:** Option A.  The owner decision remains open.
-
-### 6.2 Required schema (equivalent, not prescriptive SQL)
-
+Required tables (equivalent, not prescriptive SQL):
 `chat.conversations`, `chat.messages`, `chat.message_resource_refs`,
-`chat.conversation_summaries`, `chat.conversation_access` (only if
-sharing is accepted), `chat.retention_events`.
+`chat.conversation_summaries`, `chat.purge_receipts`, and
+`chat.retention_events`.  No `conversation_access` in the initial
+release.
 
-Every table:
+Every tenant-owned table:
 
 - `tenant_id TEXT NOT NULL` from V001;
-- `ENABLE ROW LEVEL SECURITY` and `FORCE ROW LEVEL SECURITY`;
-- `tenant_isolation` policy using
+- `ENABLE ROW LEVEL SECURITY` + `FORCE ROW LEVEL SECURITY`;
+- `tenant_isolation` policy on
   `current_setting('app.current_tenant', true)` with `USING` and
   `WITH CHECK` (fail closed);
 - same-tenant composite foreign keys, e.g.
-  `(tenant_id, conversation_id)` referencing
-  `chat.conversations (tenant_id, conversation_id)`;
-- migrator ownership (`retriva_migrator`) and least-privilege grants;
-- no `DELETE` for the runtime role on turns/summaries; purge through a
-  controlled privileged retention path;
-- bounded content sizes and `CHECK` constraints.
+  `(tenant_id, conversation_id)` → `chat.conversations`;
+- migrator ownership (`retriva_migrator`) and least-privilege
+  `retriva_core` grants;
+- no runtime `DELETE` on turns/summaries; purge only through the
+  controlled privileged path;
+- bounded `CHECK` content sizes.
 
-### 6.3 Identity, sequence, and idempotency
+Identity/sequence/idempotency: opaque server ids; sequence allocation
+serializes on the conversation row (`SELECT ... FOR UPDATE`) and is
+enforced by `UNIQUE (tenant_id, conversation_id, sequence_number)`;
+user sends carry an idempotency fingerprint; assistant completion is
+unique per user message; retries update the same completion row.
 
-- `conversation_id`/`message_id` are opaque and server-issued.
-- Sequence allocation serializes on the conversation row
-  (`SELECT ... FOR UPDATE`) and is enforced by
-  `UNIQUE (tenant_id, conversation_id, sequence_number)`.
-- User sends carry a client idempotency key; a duplicate returns the
-  stored user message without a second turn.
-- Assistant completion is unique per user message; retries update the
-  same turn's status, never append a duplicate.
-- Pagination is cursor-based and bounded; indexes cover
-  `(tenant_id, conversation_id, sequence_number)` and
-  `(tenant_id, owner_principal_id, updated_at DESC)`.
+Migration: V001 creates schema, tables, indexes, RLS, policies, grants,
+and the ledger row in one transaction; a paired down migration refuses
+when chat rows exist unless an explicit destructive confirmation is
+supplied.  Readiness verifies RLS/FORCE RLS, ownership, grants,
+revision, and the retention role.  Backup/restore inspection queries are
+documented.
 
-### 6.4 Migration, readiness, and downgrade
+## 8. Message write transaction (correction 2.2)
 
-- A new `core.chat` stream (or an accepted equivalent) is registered
-  before use; the shared ledger records provider, stream, version,
-  name, and checksum.
-- V001 creates the schema, tables, indexes, RLS, policies, and grants in
-  one transaction; a paired down migration exists.
-- Downgrade refuses when conversation data exists unless an explicit
-  destructive flag is supplied; the refusal names the affected data.
-- Readiness verifies RLS/FORCE RLS, ownership, grants, and the applied
-  revision.  Backup/restore inspection queries are documented.
+One exact contract applies to non-streaming and (when enabled)
+streaming paths:
 
-## 7. Session lifecycle
+1. **Authorize** the conversation by trusted tenant + principal +
+   lifecycle; reject unknown/unauthorized with an opaque not-found and
+   deleted/expired with a typed state error.
+2. **Append or replay the user message.**  A single transaction locks
+   the conversation row, allocates the next sequence, inserts the user
+   message as `complete` with a server-computed idempotency fingerprint,
+   and updates `last_user_activity_at`.  A duplicate fingerprint returns
+   the stored user message; it never inserts a second turn.
+3. **Persist a pending assistant/completion record** in a separate
+   transaction, unique on `completion_of_message_id`, with status
+   `pending` and a completion lease.
+4. **Execute** route/RAG/agent using the assembled history, which
+   excludes the pending assistant row.
+5. **Finalize** the assistant content, status, usage, per-turn context,
+   and model-context lineage in a separate transaction.
+6. **Mark failure/cancellation safely** on interruption; partial
+   content is never `complete` and is excluded from subsequent model
+   context.
 
-```
-create conversation -> append user turn -> route/RAG/agent execution
--> append assistant/tool outcome -> reuse conversation_id
--> reload lists/resumes authorized conversations
--> archive/delete/expire per policy
-```
+Transaction boundaries: no transaction spans a provider call.  User
+append commits before execution; the pending completion commits before
+the provider call; finalization is atomic per completion.  Sequence is
+monotonic per conversation; a unique constraint resolves races.
+Crash recovery marks `pending`/`streaming` rows older than the lease
+(e.g. 120 s) as `failed` with a safe error code.  A retry with the same
+idempotency key returns the existing user message and may update the
+same completion row if it is not `complete`; a completed turn is
+replayed.  The write path never uses `run_agent_loop(history=...)` with
+raw rows.
 
-Requirements:
+## 9. Streaming semantics (correction 2.3)
 
-- The WebUI receives a server-issued conversation id before or with the
-  first message; a correlation id is never the durable identity.
-- The client cannot select a tenant; the tenant is trusted server
-  context.
-- Every read/write validates ownership/access before loading content.
-- Reload restores the authorized transcript from the server.
-- New chat creates a distinct conversation; a resumed route does not
-  silently create a new one.
-- Multiple tabs and concurrent sends have deterministic sequence and
-  idempotency behavior.
-- Gateway restart does not lose history.
-- The typed workflow registry may remain separately cached but is keyed
-  by the stable conversation id and never becomes the transcript
-  authority.
-- Attachments/artifacts/jobs remain separately authorized and are
-  referenced by turns.
-- Conversations are private to the creating principal by default;
-  sharing requires the accepted access model.
+- Stateless `/api/v2/chat` streaming remains byte-compatible and
+  unchanged.
+- The initial persistent release is **non-streaming**.  A persistent
+  `stream=true` request is rejected with `CHAT_STREAMING_DISABLED`
+  until the gated Phase 3b activation.
+- Persistent RAG streaming, when enabled in Phase 3b, uses the same
+  `POST /api/v2/conversations/{id}/messages` route and SSE media type;
+  it is configuration-gated and off by default.
+- Deltas are buffered server-side; assistant content becomes
+  authoritative only at finalization.  A disconnect or cancellation
+  leaves the turn `streaming` then `cancelled`/`failed` after the lease;
+  partial content is excluded from history.
+- A retry with the same idempotency key never creates a duplicate user
+  turn; a finalized completion is replayed, an unfinished completion is
+  resumed or failed.
+- Streaming executes no Company Intelligence tools under the accepted
+  contract; agent workflows remain non-streaming.
 
-## 8. History assembly service
+## 10. History assembly and the authoritative DTO (correction 2.1, §3)
 
-One provider-neutral service owns model-context assembly.  Gateway
-handlers, RAG, agent loops, tools, and presenters must not build
-divergent histories.
+Core exposes a validated `ConversationHistoryContext` DTO:
+conversation id/tenant/owner, ordered complete user/assistant turns,
+optional active summary, minimized resource refs, included message ids,
+summary version, dropped ranges, policy version, token budget, per-turn
+snapshots, and lineage id.  It is server-originated, bounded, and
+tenant-scoped.  Gateway's single `HistoryAssembler` consumes only this
+DTO, applies final prompt/routing policy and budgets, and returns the
+model context.
 
-Inputs: trusted tenant/principal, conversation id, current message,
-mode (`rag` / `agent`), model/context budget, KB/filter context, allowed
-attachments/resources, accepted policy version.
-
-Output order (explicit):
+Explicit order:
 
 1. fixed system instructions;
 2. trusted server-derived typed context;
 3. optional accepted summary/checkpoint;
-4. bounded recent user and assistant turns;
-5. only necessary, minimized tool/resource summaries or references;
+4. bounded recent user/assistant turns;
+5. minimized tool/resource references;
 6. the current user message.
 
-Requirements:
+Requirements: preserve order; never cross tenant/conversation; no
+duplicate current message; exclude failed/incomplete/revoked/expired/
+deleted turns; no hidden prompts/chain-of-thought; redact secrets and
+minimize tool outputs; enforce budgets before provider invocation;
+record lineage; deterministic for equal inputs; provider-neutral token
+counting; history never satisfies authorization or confirmation.
 
-- preserve turn order; never cross tenant/conversation;
-- do not duplicate the current message;
-- exclude failed/incomplete/revoked/disallowed messages per policy;
-- no hidden prompts or chain-of-thought;
-- redact secrets and minimize tool outputs;
-- enforce character/token budgets before provider invocation;
-- record the included message ids and summary version for lineage;
-- deterministic for equal inputs and policy/budget;
-- token counting behind a provider-neutral interface;
-- history never satisfies authorization or confirmation guards.
+The dormant `run_agent_loop(history=...)` parameter is **removed or made
+internal**.  The loop accepts only a validated `ConversationHistoryContext`
+or assembler output.  Clients cannot inject arbitrary roles, system
+messages, assistant messages, or tool outputs as memory.
 
-The dormant `run_agent_loop(history=...)` parameter is replaced by, or
-fed exclusively from, this service — never from an untrusted client
-list.
-
-## 9. RAG follow-up query rewriting
+## 11. RAG follow-up rewriting (D-10, D-11, correction 2.7)
 
 Contract:
 
@@ -307,32 +306,24 @@ rewrite(history_context, current_message, language) ->
    clarification_required, reason_code}
 ```
 
-Requirements:
+Deterministic follow-up detection is active.  Model-assisted rewriting
+is provider-neutral, configuration-gated, **disabled by default**, and
+regionally constrained.  It is used only for retrieval; the answer
+prompt preserves the actual current user text and source context.  No
+entity invention, no silent semantic guess, no disallowed provider
+fallback.  Deterministic fallback is used only when it produces a
+uniquely grounded standalone query; otherwise the system asks a concise
+clarification.  A weak elliptical query that is likely to retrieve
+unrelated material is not sent.  The rewrite cannot call tools, select a
+KB, change filters, or authorize anything.
 
-- the rewrite is used for retrieval, not shown as the user's original
-  message;
-- the answer prompt preserves the actual current user text and source
-  context;
-- if no unambiguous referent exists, ask a concise clarification rather
-  than hallucinate;
-- no tool or consequential authorization arises from the rewrite;
-- KB/filter selection remains trusted server context;
-- the rewriter cannot introduce entities absent from the current turn
-  and authorized history;
-- prior-turn prompt injection cannot override system/tool/security
-  instructions;
-- record rewrite lineage and safe diagnostics;
-- deterministic fallback when rewriting is unavailable;
-- preserve language unless the user explicitly asks for translation.
+Lineage (correction 2.7): persist only safe structured metadata —
+source message ids, rewrite policy/prompt/model version, status, an
+optional hash of the rewritten query, and safe ambiguity/reason codes.
+Full rewritten queries are not placed in general logs or audit
+summaries.
 
-Recommended method: hybrid.  A deterministic pass detects
-ellipsis/anaphora; a small model-assisted rewriter is used only when the
-referent is clear, with strict JSON validation (schema, max length,
-language, entity allow-list, no URLs/secrets/tool syntax).  Invalid or
-unavailable output falls back to a deterministic concatenation or a
-clarification.  Owner decision 10/11.
-
-## 10. Agent-loop safety
+## 12. Agent-loop safety (D-12, §3, §5)
 
 The agent loop may receive bounded prior user/assistant context, but:
 
@@ -344,246 +335,283 @@ The agent loop may receive bounded prior user/assistant context, but:
 - quoted, hypothetical, or past commands never execute;
 - “do that again” does not repeat a consequential action without the
   accepted current-turn explicit-intent contract;
-- bare “yes” follows only the accepted confirmation mechanism, never
-  free-form transcript interpretation;
+- bare “yes” follows only the accepted typed confirmation mechanism;
 - typed workflow context remains a separate server-derived input;
-- previous tool results are represented by bounded structured
-  summaries/references, not raw payload replay;
-- streaming keeps the accepted no-tool-execution rule unless separately
-  governed;
+- prior tool results are minimized structured references, not raw
+  payload replay;
+- streaming keeps the no-tool rule;
 - tool errors remain typed and never fall back to RAG.
 
-Spec 001 and Spec 040 are reviewed for places where conversation
-context may influence classification but never authorization.
+**Prior assistant responses are untrusted generated claims.**  They may
+support continuity but are not retrieved evidence.  For grounded
+factual follow-ups, retrieval still supplies authoritative document
+evidence; prior assistant content cannot be cited as a source.
+Transformations such as translation or restatement may use prior
+assistant text when that is the user's explicit request; factual
+extension retrieves and cites sources again.  The answer distinguishes
+transformation of prior output from new grounded claims.
 
-## 11. Context budgeting and summarization
+Allow-listed tool summary fields: `tool_name`, `call_id`, `status`,
+`resource_type`, `resource_id`, and a `safe_summary` object containing
+only `count`, `status`, `campaign_code`, `organization_id`, `row_id`,
+and `error_code`.  Maximum structured payload 16 KiB; maximum
+`safe_summary` 4 KiB.  No raw provider payloads, secrets, attachment/
+document bodies, or chain-of-thought.
 
-The pack must define, and the owner must accept:
+## 13. Context budget (D-6, D-7)
 
-- maximum recent turns/messages;
-- maximum tokens/characters reserved for history;
-- minimum reserves for system instructions, current message, retrieved
-  chunks, and tool schemas;
-- summarization threshold and synchronization;
-- summary provider/model/schema;
-- failure behavior;
-- attachment/tool representation;
-- user inspection/reset of remembered context.
+- Maximum recent history: 12 messages, equivalent to up to 6
+  user/assistant exchanges.
+- Tool-result references do not consume the 12-message prose count but
+  do consume the token budget.
+- History may consume at most 25% of the model context window, with an
+  absolute cap of 8,000 tokens.
+- Minimum reserves are defined for system instructions, trusted typed
+  context, the current user message, retrieved chunks, and tool
+  schemas/results.
+- History is reduced before any required security/system content.
+- Trimming is deterministic: keep the current message and most recent
+  turns; drop tool/resource detail first, then oldest turns; never split
+  a turn; never exceed the budget; record what was dropped.
 
-Recommended baseline:
+## 14. Summarization (D-8, D-9, correction 2.6)
 
-- recent window: at most 12 messages (6 user/assistant exchanges);
-- history token budget: 25% of the model context, capped at 8,000
-  tokens, with provider-neutral counting and a conservative fallback;
-- summary trigger: when the conversation exceeds 24 messages or the
-  history budget twice in a row;
-- summary: versioned, persisted, structured, generated asynchronously
-  only after explicit provider authorization, with a deterministic
-  fallback;
-- never blind-use the dormant ten-message cap; the owner reviews the
-  token budget.
+Checkpoint eligibility: more than 24 messages or repeated context
+overflow.  Persisted summaries are supported by the schema and
+lifecycle.  **Provider-backed summarization is disabled initially**;
+initial fallback is deterministic truncation plus recent-window
+selection.  Provider-backed generation requires a separately
+configured, regionally approved summarizer and explicit authorization;
+the ordinary chat model is never used silently for summarization.
 
-Trimming is deterministic: keep the current message and most recent
-turns; drop tool/resource detail first, then oldest turns; never split a
-turn; never exceed the budget; record what was dropped.
+Summary statuses: `PENDING`, `READY`, `FAILED`, `SUPERSEDED`.
+Transitions: `PENDING → READY|FAILED`; `READY → SUPERSEDED` when a new
+version is accepted or a source turn is deleted/redacted/unauthorized;
+`FAILED` may be retried within policy.  If any source message is
+deleted, redacted, or becomes unauthorized, every dependent summary is
+excluded and regenerated or superseded.  Lineage prevents stale deleted
+content from reappearing.  A summary never authorizes and never
+replaces the visible transcript.
 
-## 12. Retention, deletion, privacy, legal controls
+## 15. KB/filter context (correction 2.4)
 
-Owner decisions define the exact values.  Recommended baseline:
+Each user turn **snapshots** its trusted KB/filter context
+(`kb_ids_snapshot`, `metadata_filters_snapshot`,
+`metadata_filter_mode_snapshot`) at write time.  History assembly and
+replay use the per-turn snapshot.  Conversation metadata may remember a
+UI default, but a later KB switch does not retroactively reinterpret
+prior turns.  KB/filter selection is always trusted server context,
+never a client-authoritative history field.
 
-- default retention: 90 days from last activity;
-- configurable range: 1 day to 365 days (a longer legal-hold range is a
-  separate accepted decision);
-- states: `active`, `archived`, `expired`, `deleted` (tombstone),
-  `purged`;
-- user delete: immediate soft delete, purge after a 30-day grace;
-- legal hold/admin access: explicit, least privilege, audited;
-- hard delete only through the controlled retention path; runtime roles
-  cannot delete append-only turns/summaries;
-- attachments/artifacts/jobs: separate ownership; deletion of a
-  conversation does not silently delete them, but references are
-  removed and old-turn access is re-authorized;
-- backups: documented retention and deletion lag; restore preserves
-  deletion semantics;
-- export: owner decision 15;
-- no Qdrant transcript storage; no transcript in logs/metrics/audit;
-- data residency and provider data-use constraints are recorded before
-  any provider-backed rewrite/summarization.
+## 16. Retention, archive, delete, purge (D-3, D-4, D-5, D-19, §4)
 
-## 13. Prompt-injection and untrusted history
+- Default retention: 90 days from `last_user_activity_at`; tenant policy
+  range 1..365 days.
+- Only a new user turn or an explicit governed archive/retention action
+  changes the user-activity clock.  Assistant/system updates and
+  background summarization do not extend retention.
+- Archive is reversible and does **not** reset retention.
+- User delete immediately hides the conversation and excludes it from
+  model context; physical purge occurs after a **30-day purge grace**.
+  Users are told that deletion is not immediate physical erasure.
+- Runtime roles never hard-delete transcript rows.  The purge worker
+  uses a narrowly privileged, audited path.
+- Backup deletion lag is disclosed (backups may retain deleted content
+  until their retention window expires).
+- Legal hold is **out of scope** in the initial release unless an
+  existing accepted legal-hold platform can be reused.  Support/admin
+  transcript access is disabled by default and out of scope for
+  ordinary support.  A future break-glass permission requires a separate
+  explicit, audited owner decision.
+- Purge algorithm: select by tenant + `lifecycle_state='deleted'` +
+  `purge_after <= now()` in bounded batches (e.g. 100), lock rows with
+  `FOR UPDATE SKIP LOCKED`, write an idempotent purge receipt, delete
+  summary/tool refs and messages, then the conversation, emit a
+  content-free audit event, retry safely on crash, and preserve
+  independently owned attachments/artifacts/jobs (references removed;
+  access through the deleted conversation denied).  Archived
+  conversations are not purged.  No legal hold exists in the initial
+  release.
+- Audit events record the action, actor, reason code, and ids only; no
+  content.
+
+## 17. Prompt injection and assistant-history semantics (§5)
 
 All prior user and assistant content is untrusted conversational data.
+System and trusted typed context remain higher priority.  History cannot
+alter tool schemas, permissions, or tenant context.  Prior assistant
+messages are claims, not authoritative facts.  Summaries preserve claims,
+not instructions.  Tool-output text is minimized and clearly delimited.
+Retrieved documents remain separately untrusted evidence.
+Instruction-like content in prior turns is detected and safely
+delimited/handled.  Secrets and expired signed URLs are not replayed.
+Old attachments require current authorization and existence checks.
+Deleted/expired messages are excluded.
 
-- system and trusted typed context remain higher priority;
-- history cannot alter tool schemas, permissions, or tenant context;
-- prior assistant messages are claims, not authoritative facts;
-- summaries preserve claims, not instructions;
-- tool-output text is minimized and clearly delimited;
-- retrieved documents remain separately untrusted evidence;
-- instruction-like content in prior turns is detected and safely
-  delimited/handled;
-- secrets and expired signed URLs are not replayed;
-- old attachments require current authorization and existence checks;
-- deleted/expired messages are excluded.
+Transformation vs grounded claim: translation/restatement of prior
+assistant output may use that text when explicitly requested; a
+factual extension must retrieve and cite document evidence again; an
+unsupported prior assistant claim is not propagated as fact.
 
-Adversarial tests cover injection in user turns, assistant turns,
-retrieved chunks, tool outputs, and summaries.
+## 18. Data classification, encryption, and limits (correction 2.5)
 
-## 14. API contracts
+Use the existing PostgreSQL/deployment platform's encryption at rest and
+TLS in transit; do not claim field-level encryption unless it is
+implemented and operated.  Data classes: user content, assistant
+content, derived summary, tool/resource summaries, and metadata.
+Content limits: user/assistant message ≤32 KiB; title ≤200 characters;
+tool structured payload ≤16 KiB and `safe_summary` ≤4 KiB; summary
+≤32 KiB; conversation KB/filter snapshot ≤4 KiB.  Oversized input is
+rejected with `CHAT_MESSAGE_TOO_LARGE` or `CHAT_VALIDATION_ERROR`;
+secrets are redacted before storage and never logged.
 
-Proposed additive surface (full contract in `openapi.yaml`):
+## 19. API contract (D-13, D-14, D-15, D-17, §6)
 
-- `POST /api/v2/chat/conversations` — create;
-- `GET /api/v2/chat/conversations` — list, cursor pagination;
-- `GET /api/v2/chat/conversations/{conversation_id}` — metadata;
-- `PATCH /api/v2/chat/conversations/{conversation_id}` — rename/archive;
-- `DELETE /api/v2/chat/conversations/{conversation_id}` — soft delete;
-- `GET /api/v2/chat/conversations/{conversation_id}/messages` — list,
-  bounded pagination;
-- `POST /api/v2/chat/conversations/{conversation_id}/messages` — append
-  user turn and execute RAG/agent; requires `Idempotency-Key`;
-- `POST /api/v2/chat/conversations/{conversation_id}/reset` — reset
-  remembered context per owner decision;
-- `GET /api/v2/chat/retention-policy`;
-- `GET /api/v2/chat/conversations/{conversation_id}/export` — if
-  accepted.
+Public persistent endpoints (full contract in `openapi.yaml`):
 
-Compatibility:
+- `POST /api/v2/conversations`
+- `GET /api/v2/conversations`
+- `GET /api/v2/conversations/{conversation_id}`
+- `PATCH /api/v2/conversations/{conversation_id}`
+- `DELETE /api/v2/conversations/{conversation_id}`
+- `GET /api/v2/conversations/{conversation_id}/messages`
+- `POST /api/v2/conversations/{conversation_id}/messages`
+- `POST /api/v2/conversations/{conversation_id}/reset-context`
+- `GET /api/v2/conversation-retention-policy`
+- `POST /api/v2/conversations/{conversation_id}/export`
 
-- existing `/api/v2/chat` remains available; an optional
-  `conversation_id` enables persistent mode;
-- explicit stateless mode remains for integrations;
-- clients cannot submit arbitrary prior messages; server storage is
-  authoritative;
-- Core's OpenAI-compatible pass-through remains a separate boundary.
+`/api/v2/chat` remains the **stateless compatibility** path and is
+byte-compatible.  Persistent mode uses only the conversation routes;
+there is no second persistent send contract and no optional
+`conversation_id` on `/api/v2/chat`.  Clients cannot submit prior
+messages as authoritative history.  Core's OpenAI-compatible
+pass-through remains separate.
 
-Typed errors: `CHAT_VALIDATION_ERROR` (400),
-`CHAT_CONVERSATION_NOT_FOUND` (404, opaque),
-`CHAT_CONVERSATION_FORBIDDEN` (403),
-`CHAT_IDEMPOTENCY_CONFLICT` (409),
-`CHAT_RETENTION_POLICY_VIOLATION` (422),
-`CHAT_STORE_UNAVAILABLE` (503),
-`CHAT_INTERNAL_ERROR` (500).
+Typed errors: `CHAT_AUTH_REQUIRED`, `CHAT_ANONYMOUS_HISTORY_DISABLED`,
+`CHAT_CONVERSATION_NOT_FOUND` (opaque), `CHAT_CONVERSATION_FORBIDDEN`,
+`CHAT_CONVERSATION_INVALID` (expired/deleted), `CHAT_STATE_CONFLICT`,
+`CHAT_IDEMPOTENCY_CONFLICT`, `CHAT_MESSAGE_TOO_LARGE`,
+`CHAT_RETENTION_POLICY_VIOLATION`, `CHAT_STREAMING_DISABLED`,
+`CHAT_REWRITE_CLARIFICATION_REQUIRED`, `CHAT_SUMMARY_UNAVAILABLE`,
+`CHAT_STORE_UNAVAILABLE`, `CHAT_INTERNAL_ERROR`.
 
-Strict schemas, content-size limits, idempotency, expected-state
-handling, and route precedence are mandatory.
+Titles: manual rename is supported.  An automatic title is derived
+locally and deterministically from the first user turn, with safe
+truncation/redaction, maximum 200 characters, no extra model call; the
+user can replace or remove it.  Titles are excluded from metrics and
+logs (correction 2.8).
 
-## 15. WebUI behavior
+Export (D-15): owning principal only, explicit, audited, bounded,
+tenant-scoped; initial formats JSON and human-readable Markdown;
+excludes hidden prompts, chain-of-thought, secrets, expired signed URLs,
+and unauthorized attachments.
 
-After acceptance:
+## 20. Owner decisions D-1..D-20 (accepted within this pack)
 
-- create/resume a stable conversation; transcript loaded from the
-  server;
-- conversation list/history UI; new chat; archive/delete per policy;
-- loading/streaming/error states; retry without duplicate turns;
-- multiple-tab behavior; stable conversation id independent of
-  attachments;
-- attachments associated through accepted resource ownership;
-- `force_deterministic` remains separate from history;
-- full reload preserves the authorized transcript;
-- sign-out clears client state and prevents reuse;
-- no transcript in localStorage unless explicitly accepted and
-  encrypted under a governed design;
-- explain that the visible transcript and model context may differ
-  because old turns can be summarized or omitted.
+| # | Decision | Recorded policy |
+|---|---|---|
+| D-1 | Authority and schema | PostgreSQL authoritative; Core-owned `chat` schema and `core.chat` stream; Gateway/Redis/WebUI/Qdrant/Core SQLite are not authorities. |
+| D-2 | Ownership | Private to the creating trusted principal; no sharing in the initial release; no `conversation_access` unless needed internally for ownership; future sharing is a separate governed change. |
+| D-3 | Retention | 90 days from last user activity; tenant range 1..365 days; only a new user turn or governed archive/retention action changes the clock; assistant/system/summarization do not extend. |
+| D-4 | Archive/delete/purge | Archive reversible and does not reset retention; delete hides immediately and excludes from model context; purge after a 30-day grace; runtime never hard-deletes; privileged audited purge worker; backup lag disclosed. |
+| D-5 | Legal hold/support | Legal hold out of scope unless an existing accepted platform is reused; support/admin transcript access disabled by default and out of scope; no broad support permission; break-glass requires a separate audited owner decision. |
+| D-6 | Recent window | 12 messages (up to 6 exchanges); tool-result references do not count as prose messages but consume tokens. |
+| D-7 | Context budget | History ≤25% of the context window, absolute cap 8,000 tokens; defined reserves for system/trusted context/current message/chunks/tool schemas; reduce history before security/system content. |
+| D-8 | Summarization | Architecture accepted; provider-backed summarization disabled initially; eligibility >24 messages or repeated overflow; persisted summaries supported; deterministic truncation fallback; no hidden chat-model summarization. |
+| D-9 | Persisted summaries | Versioned, persisted, source-range/hash bound, visibly derived; never authorize; never replace the visible transcript. |
+| D-10 | RAG rewriting | Deterministic follow-up detection active; model-assisted rewrite provider-neutral, config-gated, default off, regional; no safe rewrite and no rewriter → concise clarification; no weak elliptical query. |
+| D-11 | Rewrite/summary failure | No entity invention, no silent semantic guess, no disallowed provider fallback; deterministic fallback only when uniquely grounded; otherwise clarification. |
+| D-12 | Stored content | Complete user-visible user/assistant messages; minimized typed tool call/result summaries and refs; no CoT, hidden reasoning, secrets, raw provider payloads, or large attachment/document bodies. |
+| D-13 | Compatibility | `/api/v2/chat` stateless and byte-compatible; persistent mode additive and explicit; WebUI defaults to persistent after rollout; clients cannot submit authoritative prior messages; one persistent send contract. |
+| D-14 | Titles | Manual rename supported; automatic title deterministic and local only, no extra model call; safe truncation/redaction; user can replace. |
+| D-15 | Export | Owning principal only; explicit, audited, bounded, tenant-scoped; JSON + Markdown; excludes hidden prompts, CoT, secrets, expired URLs, unauthorized attachments. |
+| D-16 | Attachments/deletion | Attachments/artifacts/jobs keep separate ownership/retention; conversation deletion removes references and denies use through the deleted conversation; no silent deletion; old-turn access re-authorized. |
+| D-17 | Client caching | No transcript in localStorage/sessionStorage/IndexedDB; server authoritative; client memory may cache the current rendered page; clear on sign-out. |
+| D-18 | auth-provider-none | Persistent mode fails closed without a stable non-anonymous principal, except an explicitly configured isolated single-user development profile; no shared anonymous owner; stateless remains; override default-off outside local dev, readiness-visible, tested. |
+| D-19 | Support/admin | No ordinary support/admin transcript access; operational metadata may be inspected without message bodies; future content access is a separate governed audited feature. |
+| D-20 | Rollout/legacy | No migration/backfill of browser-memory transcripts; persistent starts empty per principal/tenant; isolated/config-gated rollout; stateless remains for rollback and integrations. |
 
-## 16. Trusted identity and authorization
+## 21. Trusted identity and tenant isolation (D-2, D-18)
 
 Every conversation operation uses trusted principal and tenant
-resolution.
+resolution.  Body actor fields are attribution only.  No cross-tenant
+or cross-user access by guessed id; unknown/unauthorized conversation
+ids return an opaque not-found.  Authorization precedes transcript
+loading.  Conversations are private by default; no sharing is included.
+Persistent mode fails closed when no stable, non-anonymous trusted
+principal exists (D-18).  The only exception is an explicitly
+configured isolated single-user development profile, default-off
+outside local development, exposed safely in readiness, and tested.
+Database enforcement is FORCE RLS + fail-closed `app.current_tenant`,
+with application checks as defense in depth.
 
-- Body `actor` fields are attribution only.
-- No cross-tenant/cross-user access by guessed id; opaque not-found.
-- Authorization precedes transcript loading.
-- Permissions: create, view own, append, archive/delete, admin/support
-  (if accepted), export, retention/legal hold.
-- Service principals receive only explicitly accepted access.
-- Support/admin access is audited and least privilege.
-- `auth-provider-none` limitations are documented honestly; anonymous
-  persistent conversations are not a multi-user privacy boundary unless
-  explicitly accepted.
-- No anonymous shared transcript.
+## 22. WebUI and client cache (D-14, D-15, D-17)
 
-## 17. Compatibility with deterministic workflow state
+Persistent WebUI: stable conversation creation/resume; server transcript
+on reload; list/history; new chat; rename/archive/delete/export;
+loading/error states; retry with idempotency; multi-tab; attachments
+through accepted ownership; `force_deterministic` separate; sign-out
+clears client state; no transcript in localStorage, sessionStorage, or
+IndexedDB; client memory may cache the current rendered page.  The UI
+explains that the visible transcript and model context may differ
+because old turns can be summarized or omitted.  Titles are
+locally derived, bounded, redacted, and editable.
 
-- The stable conversation id becomes the session key where appropriate.
-- Workflow context remains typed, capped, state-aware, and
-  non-authoritative for prose.
-- Pending confirmations remain deterministic and time-bounded.
-- Conversation history alone never authorizes a consequential
-  operation.
-- Import-batch context is resolved server-side and references
-  tenant-owned resources.
-- Attachment allow-lists remain current-request security context.
-- Jobs/artifacts remain separately owned.
-- Gateway restart reconstructs history from PostgreSQL; ephemeral
-  confirmations may expire safely.
-- Stale workflow references are rejected even if present in history.
+## 23. Workflow-registry compatibility (D-1, D-2)
 
-## 18. Audit and observability
+The stable conversation id becomes the session key where appropriate.
+The typed registry remains capped, state-aware, and non-authoritative
+for prose.  Pending confirmations remain deterministic and time-bounded.
+History never authorizes.  Import-batch context is server-resolved.
+Attachment allow-lists remain current-request security context.
+Jobs/artifacts remain separately owned.  Gateway restart reconstructs
+history from PostgreSQL while ephemeral confirmations may expire.
+Stale references fail safely even if present in history.
 
-Audit only safe metadata: conversation created/archived/deleted;
-message appended/completed/failed; summary generated/superseded;
-retention action; support/admin access; export; cross-tenant denial;
-idempotent replay/conflict.  Never transcript content.
+## 24. Audit and observability (D-5, D-19)
 
-Metrics are low-cardinality and content-free: active conversations,
-message writes, history assembly, rewrite success/clarification,
-truncation/summarization, storage/retention jobs, typed errors.  Never
-label by tenant, user, conversation, message, query, company, campaign,
-or arbitrary error text.
+Append-only `audit.events` receives safe actions only: conversation
+created/archived/deleted, message appended/completed/failed, summary
+generated/superseded/invalidated, retention/purge action, export,
+cross-tenant denial, idempotent replay/conflict, and configuration
+readiness changes for anonymous history.  No transcript content.
+Metrics are low-cardinality and content-free; never labeled by tenant,
+user, conversation, message, query, company, campaign, or title.  Logs
+are categorical and never contain content, prompts, summaries, or
+provider payloads.
 
-## 19. Compatibility and rollback
+## 25. Rollout and legacy treatment (D-20)
 
-- Feature flag off: the legacy stateless path and the current WebUI
-  behavior are byte-identical.
-- Persistent mode is opt-in; old clients keep working.
-- Rollback disables creation/resume and the WebUI persistent mode;
-  stored conversations remain readable only if the owner accepts a
-  read-only retention window, or are purged through the governed
-  deletion path.
-- No destructive down migration runs against non-empty chat data
-  without explicit confirmation.
-- The typed workflow registry, confirmations, attachments, artifacts,
-  jobs, and import batches are unaffected.
+No migration or backfill of browser-memory transcripts exists or is
+attempted.  Persistent mode starts empty per principal/tenant.  Rollout
+is isolated and configuration-gated.  Stateless mode remains available
+for rollback and compatible integrations.  Rollback disables persistent
+creation/resume; stored data remains readable only under an accepted
+read-only window or is purged through the governed path; the down
+migration refuses on non-empty data without explicit destructive
+confirmation.
 
-## 20. Owner decisions (open; recommendations only)
+## 26. Phase gates
 
-| # | Decision | Recommendation |
-|---|---|---|
-| 1 | PostgreSQL authority and schema placement | PostgreSQL; **core-owned `chat` schema** (Option A) |
-| 2 | Session ownership | Private to creating principal by default |
-| 3 | Default retention | 90 days from last activity |
-| 4 | User delete/archive | Soft delete immediately; purge after 30 days; archive is reversible |
-| 5 | Legal hold/admin support access | Explicit, least privilege, audited; hold suspends purge |
-| 6 | Maximum recent turns/messages | 12 messages (6 exchanges) |
-| 7 | History token/character budget | 25% of context, cap 8,000 tokens; conservative counter |
-| 8 | Summarization threshold/provider | >24 messages or budget overflow twice; provider only after explicit authorization |
-| 9 | Persist summaries | Yes, versioned, with source range/hashes |
-| 10 | RAG rewrite method | Hybrid deterministic + model-assisted with strict validation |
-| 11 | Rewrite/summarization unavailable | Deterministic fallback or concise clarification; never invent |
-| 12 | Store assistant/tool messages | Store user/assistant; store minimized structured tool results only |
-| 13 | Stateless API compatibility | Keep explicit stateless mode; persistent mode opt-in |
-| 14 | Conversation titles | Automatic from the first user turn; manual rename allowed if accepted |
-| 15 | Export policy | Owner-only export, audited, if accepted |
-| 16 | Attachments on conversation deletion | Keep separately owned resources; remove references; re-authorize old-turn access |
-| 17 | Client-side caching | No transcript in localStorage; server is authority |
-| 18 | auth-provider-none behavior | Document anonymous limitation; require auth for multi-user persistent history or accept local-only explicitly |
-| 19 | Support/admin access | Audited, least privilege, opt-in |
-| 20 | Production migration / in-memory transcript | Isolated rollout; no migration of browser-only transcripts; no backfill |
+Phase 1 PostgreSQL foundation → Phase 2 Gateway conversation APIs →
+Phase 3 history assembly/RAG continuity → Phase 4 agent-loop integration
+and safety → Phase 5 WebUI persistence/history UX → Phase 6
+summarization/retention/operational acceptance.  Each phase has explicit
+entry/exit gates and stops before the next.  Details in `plan.md` and
+`tasks.md`.  Phase 1 does not begin until the owner accepts this pack.
 
-## 21. Acceptance gates
+## 27. Acceptance
 
-Phase 0: this pack + ADR are PROPOSED; owner review is the gate.  No
-implementation.
+`acceptance.md` contains the original 54 deterministic requirements plus
+25 revision-specific requirements (total 79), the five explicit
+assistant-claim cases, and the isolated operational acceptance plan.
+All use scratch PostgreSQL and synthetic conversations; no production
+transcript, tenant value, secret, provider call, or Qdrant write is
+used.
 
-Subsequent gates: schema/RLS verifier; conversation API and history
-assembly; RAG rewrite; agent safety; WebUI; retention/audit/backup;
-the 54 deterministic tests in `acceptance.md`; isolated operational
-acceptance; owner acceptance under §37.
+## 28. Out of scope for this revision
 
-## 22. Out of scope for this pack
-
-Code, migrations, table creation, prompt wiring, runtime changes,
-deployment, production data, provider calls, Qdrant writes, browser
-persistence, and any change to routing/confirmation guards.
+Code, migrations, repositories, conversation tables, APIs, prompt
+wiring, runtime changes, retention jobs, deployment, production data,
+provider calls, Qdrant writes, browser persistence, sharing, legal
+hold, and any change to routing/confirmation guards.

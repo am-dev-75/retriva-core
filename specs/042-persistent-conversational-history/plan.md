@@ -1,112 +1,140 @@
 # Plan — Persistent Conversational History (Spec 042)
 
-Status: **PROPOSED** (Phase 0).  Implementation is not authorized until
-the owner explicitly accepts this pack and ADR-046 (Constitution §42,
-§37).
+Status: **CHANGES_REQUESTED** — Revision 1 (2026-11-11).  The owner
+decisions D-1..D-20 are recorded as accepted within the pack; the pack
+itself is not accepted and implementation is not authorized.
 
-## Phase 0 — Governance (this turn)
+## Phase 0 — Governance revision (this turn)
 
-1. Verify the read-only audit at the four committed HEADs.
-2. Allocate the next project-wide numbers (verified: Spec 042, ADR 046).
-3. Create the pack (`spec.md`, `architecture.md`, `plan.md`,
-   `tasks.md`, `acceptance.md`, `openapi.yaml`,
-   `current-state-audit.md`) and ADR-046 as PROPOSED.
-4. Register both in
-   `retriva-core/docs/governance/spec-adr-registry.yaml`; run the
-   governance registry test.
-5. Present the owner decisions and stop.
+1. Record D-1..D-20 across every artifact.
+2. Apply corrections 2.1–2.8 and sections 3–8 of the revision task.
+3. Re-present the revised pack and ADR as CHANGES_REQUESTED /
+   proposed.  No implementation.
 
-Gate 0: owner `Accept` / `Accept with changes` / `Reject`.  No code.
+Gate 0: owner `Accept` / `Accept with changes` / `Reject`.  Phase 1
+does not begin without `Accept`.
 
-## Phase A — Storage foundation
+## Phase 1 — PostgreSQL foundation
 
-1. Register the `core.chat` stream; V001 creates the schema, tables,
-   indexes, composite same-tenant foreign keys, RLS/FORCE RLS policies,
-   grants, and ledger row.
-2. Add the readiness/verifier checks for RLS, ownership, grants,
-   revision, and the retention role.
-3. Add the migration down path with a refusal when chat rows exist.
-4. Add scratch-PostgreSQL tests for tenant isolation, fail-closed
-   context, sequence allocation, idempotency, and downgrade refusal.
+Entry: owner acceptance of this pack and ADR-046.
 
-Gate A: verifier green; no runtime route yet; no production migration.
+Work:
+- Core `chat` schema under `core.chat` V001.
+- Tables, indexes, composite same-tenant FKs, RLS/FORCE RLS,
+  `tenant_isolation` policies, fail-closed tenant context.
+- Migrator ownership and least-privilege `retriva_core` grants; no
+  runtime hard delete.
+- Message idempotency/sequence/status, completion lease, purge
+  receipts, retention metadata.
+- Readiness/verifier/inspection/backup documentation; down-migration
+  refusal on non-empty data.
+- Scratch-PostgreSQL tests for isolation, RLS, sequence, idempotency,
+  downgrade refusal.
 
-## Phase B — Conversation API and history assembly
+Exit gate: verifier green; no prompt history, no conversation API, no
+Gateway/WebUI runtime change.  Stop before Phase 2.
 
-1. Add create/list/get/rename/archive/delete/messages/reset APIs with
-   strict schemas, opaque ids, cursor pagination, idempotency, and
-   typed errors.
-2. Add the single `HistoryAssembler` service (ordering, budget,
-   lineage, policy filters).
-3. Add conversation writes for the RAG path; keep `/api/v2/chat`
-   stateless compatibility.
-4. Add the WebUI conversation store and server transcript resume.
+## Phase 2 — Gateway conversation APIs
 
-Gate B: API/OpenAPI parity; reload/resume; no duplicate turns;
-stateless compatibility; history assembly unit tests.
+Entry: Phase 1 exit gate.
 
-## Phase C — RAG rewrite
+Work:
+- Trusted principal/tenant ownership enforcement.
+- `POST/GET/PATCH/DELETE /api/v2/conversations`,
+  `GET/POST /api/v2/conversations/{id}/messages`,
+  `POST /reset-context`, `GET /conversation-retention-policy`,
+  `POST /export`.
+- Opaque ids, cursor pagination, strict schemas, typed errors,
+  idempotency, anonymous-history rejection (D-18).
+- Stateless `/api/v2/chat` unchanged and byte-compatible.
+- Stable conversation ids; no model history yet.
 
-1. Add the deterministic anaphora/ellipsis detector.
-2. Add the optional model-assisted rewriter behind a provider-neutral
-   interface, disabled by default and requiring explicit provider
-   authorization.
-3. Add strict output validation and the deterministic fallback.
-4. Add retrieval continuity tests with synthetic conversations.
+Exit gate: API/OpenAPI parity; CRUD/message tests; stateless
+compatibility; no history injected into prompts.  Stop before Phase 3.
 
-Gate C: rewrite/fallback/clarification tests; no entity invention; no
-authorization effect.
+## Phase 3 — History assembly and RAG continuity
 
-## Phase D — Agent-loop history and safety
+Entry: Phase 2 exit gate.
 
-1. Replace the dormant `history` parameter with the assembler-provided
-   bounded context.
-2. Add untrusted-history delimiting and tool-result minimization.
-3. Add safety tests: prior destructive commands, quoted/hypothetical
-   commands, bare affirmatives, stale references, typed errors.
-4. Review Spec 001 / Spec 040 for classification-only influence.
+Work:
+- Core `ConversationHistoryContext` DTO and history-assembly
+  primitives.
+- Gateway single `HistoryAssembler` with the fixed order, 12-message
+  window, 25%/8,000-token budget, reserves, trimming, lineage.
+- Per-turn KB/filter snapshots (correction 2.4).
+- Deterministic follow-up detection; provider-neutral rewrite
+  interface, default off; deterministic fallback or clarification.
+- Plain RAG context wiring; grounding/citation behavior; assistant
+  claims are not evidence.
+- Persistent streaming (Phase 3b) is a separately gated opt-in; the
+  initial persistent release is non-streaming.
 
-Gate D: all agent-continuity and safety tests green; no guard change.
+Exit gate: bounded-history, rewrite/fallback, grounding, and privacy
+tests; no agent-loop integration yet.  Stop before Phase 4.
 
-## Phase E — Retention, audit, and operations
+## Phase 4 — Agent-loop integration and safety
 
-1. Add soft delete/archive/expire/purge, legal hold, and export per
-   owner decisions.
-2. Add audit actions and content-free metrics.
-3. Add backup/restore and deletion-lag tests.
-4. Add the user controls (new chat, list, rename, delete, reset).
+Entry: Phase 3 exit gate.
 
-Gate E: retention/privacy tests; logs/metrics/audit proof; restore
-semantics.
+Work:
+- Validated history DTO into the loop; remove/internalize the dormant
+  `history` parameter.
+- Workflow-registry keying by conversation id; confirmation invariants.
+- Minimized prior tool context; no raw payload replay.
+- Untrusted-history delimiting; prior assistant claims are not evidence.
+- Tests: client cannot inject system/tool history; Core generic proxy
+  remains separate; history cannot alter permission/tenant/
+  confirmation/explicit intent.
 
-## Phase F — Operational acceptance
+Exit gate: agent safety tests green; no weakened destructive
+boundaries; stop before Phase 5.
 
-1. Isolated acceptance per `acceptance.md` §F.
-2. Owner walkthrough: create, continue, reload, follow-up, delete,
-   restore; verify no cross-tenant access; no Qdrant transcript; no
-   provider call unless authorized.
-3. Production rollout is a separate operator-controlled task.
+## Phase 5 — WebUI persistence and history UX
 
-Gate F: owner acceptance; then a separate deployment authorization.
+Entry: Phase 4 exit gate.
+
+Work:
+- Conversation list/resume/new/rename/archive/delete/export.
+- Reload, multi-tab, retry, sign-out, loading/error states.
+- Attachments through current authorization.
+- No transcript in localStorage/sessionStorage/IndexedDB.
+- Title derivation/edit; visible-vs-model-context explanation.
+
+Exit gate: WebUI/API tests; sign-out and multi-tab behavior; stop
+before Phase 6.
+
+## Phase 6 — Summarization, retention jobs, and operational acceptance
+
+Entry: Phase 5 exit gate.
+
+Work:
+- Summary lifecycle PENDING/READY/FAILED/SUPERSEDED and invalidation.
+- Provider-backed summarization only if separately authorized;
+  otherwise deterministic truncation and recent-window acceptance.
+- Retention/expire/archive/delete/purge jobs; purge receipts;
+  backup/restore and deletion-lag tests.
+- Restart, privacy, prompt-injection, no-Qdrant, no-provider-default,
+  and deployment-tenant-untouched checks.
+- Milestone closure and owner walkthrough.
+
+Exit gate: operational acceptance and owner acceptance; production
+rollout is a separate operator-controlled task.  Stop.
 
 ## Rollback
 
 - Feature flag off: legacy stateless path and WebUI behavior unchanged.
-- Persistent mode disabled: new conversations are not created; existing
-  data remains readable only under an accepted read-only window, or is
-  purged through the governed deletion path.
-- Migration rollback: down migration refuses on non-empty chat data
-  unless an explicit destructive confirmation is supplied.
-- No routing, confirmation, attachment, artifact, job, or import-batch
-  authority is changed by rollback.
+- Persistent mode disabled: no new conversations; existing data is
+  read-only only under an accepted window or purged through the
+  governed path.
+- Migration down refuses on non-empty chat data without explicit
+  destructive confirmation.
+- No workflow/confirmation/attachment/artifact/job/import-batch
+  authority changes.
 
-## Dependencies and risks
+## Risks
 
-- Core platform roles and migration registry (Spec 024 / ADR-029).
-- PostgreSQL RLS/tenant context conventions (Spec 028 / ADR-033).
-- Gateway auth/principal boundary (ADR-0001).
-- WebUI API client and chat store.
-- Provider authorization for rewrite/summarization (separate decision).
-- Risks: privacy, cross-tenant, prompt injection, storage growth,
-  latency, dual-write consistency, streaming partials, backup/restore,
-  licensing, and operator migration.
+Privacy, cross-tenant access, prompt injection, storage growth,
+latency, token-budget pressure, provider data-use/residency,
+migration/dual-write consistency, streaming partials, backup/restore
+deletion lag, licensing, and operator migration.  Mitigations are in
+`architecture.md` §15 and `acceptance.md`.

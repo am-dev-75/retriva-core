@@ -1,18 +1,19 @@
 openapi: 3.1.0
 info:
-  title: Retriva Chat Conversations API (PROPOSED, Spec 042)
-  version: 0.1.0-proposed
+  title: Retriva Conversations API (PROPOSED, Spec 042 Revision 1)
+  version: 0.2.0-proposed
   description: |
-    PROPOSED contract for persistent conversational history. No
-    implementation exists in Phase 0. All identifiers and examples are
-    synthetic. The server is the authority for conversation and turn
-    storage; clients cannot submit arbitrary prior messages.
+    PROPOSED persistent-conversation contract. No implementation exists.
+    `/api/v2/chat` remains the byte-compatible stateless path; persistent
+    sends use only `POST /api/v2/conversations/{conversation_id}/messages`.
+    The server is the authority for conversation and turn storage; clients
+    cannot submit authoritative prior messages. All examples are synthetic.
 servers:
   - url: /api/v2
 security:
   - bearerAuth: []
 paths:
-  /chat/conversations:
+  /conversations:
     post:
       summary: Create a conversation
       operationId: createConversation
@@ -32,7 +33,9 @@ paths:
         "400":
           $ref: "#/components/responses/ValidationError"
         "401":
-          $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/AuthRequired"
+        "403":
+          $ref: "#/components/responses/AnonymousHistoryDisabled"
         "503":
           $ref: "#/components/responses/StoreUnavailable"
     get:
@@ -61,10 +64,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ConversationList"
         "401":
-          $ref: "#/components/responses/Unauthorized"
+          $ref: "#/components/responses/AuthRequired"
         "503":
           $ref: "#/components/responses/StoreUnavailable"
-  /chat/conversations/{conversation_id}:
+  /conversations/{conversation_id}:
     parameters:
       - $ref: "#/components/parameters/ConversationId"
     get:
@@ -77,12 +80,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Conversation"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/AuthRequired"
         "404":
           $ref: "#/components/responses/NotFound"
+        "410":
+          $ref: "#/components/responses/InvalidConversation"
     patch:
-      summary: Rename or archive a conversation
+      summary: Rename, archive, or restore a conversation
       operationId: patchConversation
       requestBody:
         required: true
@@ -99,12 +104,14 @@ paths:
                 $ref: "#/components/schemas/Conversation"
         "400":
           $ref: "#/components/responses/ValidationError"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/AuthRequired"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/StateConflict"
     delete:
-      summary: Soft-delete a conversation
+      summary: Soft-delete a conversation (30-day purge grace)
       operationId: deleteConversation
       responses:
         "202":
@@ -113,11 +120,11 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RetentionAction"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/AuthRequired"
         "404":
           $ref: "#/components/responses/NotFound"
-  /chat/conversations/{conversation_id}/messages:
+  /conversations/{conversation_id}/messages:
     parameters:
       - $ref: "#/components/parameters/ConversationId"
     get:
@@ -145,10 +152,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MessageList"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/AuthRequired"
         "404":
           $ref: "#/components/responses/NotFound"
+        "410":
+          $ref: "#/components/responses/InvalidConversation"
     post:
       summary: Append a user turn and execute RAG or agent mode
       operationId: sendMessage
@@ -179,24 +188,52 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SendMessageResponse"
+              example:
+                user_message:
+                  message_id: msg_demo_user_0001
+                  sequence_number: 1
+                  role: user
+                  content: "Qual era l'azienda citata prima?"
+                  status: complete
+                  created_at: "2026-11-11T10:00:00Z"
+                assistant_message:
+                  message_id: msg_demo_assistant_0002
+                  sequence_number: 2
+                  role: assistant
+                  content: "L'azienda citata era Demo Acme S.r.l."
+                  status: complete
+                  created_at: "2026-11-11T10:00:01Z"
+                replayed: false
+                history_manifest:
+                  included_message_ids: [msg_demo_user_0001]
+                  summary_version: null
+                  dropped_sequence_ranges: []
+                  policy_version: "chat-history-v1"
+                  model_budget_tokens: 8000
         "400":
           $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/AuthRequired"
         "403":
-          $ref: "#/components/responses/Forbidden"
+          $ref: "#/components/responses/AnonymousHistoryDisabled"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "410":
+          $ref: "#/components/responses/InvalidConversation"
+        "413":
+          $ref: "#/components/responses/MessageTooLarge"
         "422":
-          $ref: "#/components/responses/RetentionViolation"
+          $ref: "#/components/responses/RetentionOrRewriteViolation"
         "503":
-          $ref: "#/components/responses/StoreUnavailable"
-  /chat/conversations/{conversation_id}/reset:
+          $ref: "#/components/responses/StoreOrSummaryUnavailable"
+  /conversations/{conversation_id}/reset-context:
     parameters:
       - $ref: "#/components/parameters/ConversationId"
     post:
       summary: Reset remembered context per policy
-      operationId: resetConversation
+      operationId: resetConversationContext
       requestBody:
         required: false
         content:
@@ -208,6 +245,7 @@ paths:
                 mode:
                   type: string
                   enum: [summary_only, clear_history, new_conversation]
+                  default: summary_only
       responses:
         "200":
           description: Reset outcome
@@ -217,11 +255,13 @@ paths:
                 $ref: "#/components/schemas/ResetResponse"
         "400":
           $ref: "#/components/responses/ValidationError"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+        "401":
+          $ref: "#/components/responses/AuthRequired"
         "404":
           $ref: "#/components/responses/NotFound"
-  /chat/retention-policy:
+        "409":
+          $ref: "#/components/responses/StateConflict"
+  /conversation-retention-policy:
     get:
       summary: Get the effective retention policy
       operationId: getRetentionPolicy
@@ -233,30 +273,38 @@ paths:
               schema:
                 $ref: "#/components/schemas/RetentionPolicy"
         "401":
-          $ref: "#/components/responses/Unauthorized"
-  /chat/conversations/{conversation_id}/export:
+          $ref: "#/components/responses/AuthRequired"
+  /conversations/{conversation_id}/export:
     parameters:
       - $ref: "#/components/parameters/ConversationId"
-    get:
-      summary: Export the authorized transcript (if accepted)
+    post:
+      summary: Export the owning principal's conversation
       operationId: exportConversation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExportRequest"
       responses:
         "200":
-          description: JSON export
+          description: Bounded export content
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ConversationExport"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+                $ref: "#/components/schemas/ExportResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/AuthRequired"
         "404":
           $ref: "#/components/responses/NotFound"
-        "501":
-          description: Export not accepted by policy
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
+        "410":
+          $ref: "#/components/responses/InvalidConversation"
+        "413":
+          $ref: "#/components/responses/MessageTooLarge"
+        "503":
+          $ref: "#/components/responses/StoreUnavailable"
 components:
   securitySchemes:
     bearerAuth:
@@ -277,20 +325,32 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
-    Unauthorized:
+    AuthRequired:
       description: CHAT_AUTH_REQUIRED
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
-    Forbidden:
-      description: CHAT_CONVERSATION_FORBIDDEN
+    AnonymousHistoryDisabled:
+      description: CHAT_ANONYMOUS_HISTORY_DISABLED
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
     NotFound:
-      description: CHAT_CONVERSATION_NOT_FOUND (opaque)
+      description: CHAT_CONVERSATION_NOT_FOUND (opaque; also used for unauthorized ids)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    InvalidConversation:
+      description: CHAT_CONVERSATION_INVALID (expired/deleted)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    StateConflict:
+      description: CHAT_STATE_CONFLICT
       content:
         application/json:
           schema:
@@ -301,8 +361,20 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
-    RetentionViolation:
-      description: CHAT_RETENTION_POLICY_VIOLATION
+    MessageTooLarge:
+      description: CHAT_MESSAGE_TOO_LARGE
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    RetentionOrRewriteViolation:
+      description: CHAT_RETENTION_POLICY_VIOLATION or CHAT_REWRITE_CLARIFICATION_REQUIRED or CHAT_STREAMING_DISABLED
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    StoreOrSummaryUnavailable:
+      description: CHAT_STORE_UNAVAILABLE or CHAT_SUMMARY_UNAVAILABLE
       content:
         application/json:
           schema:
@@ -335,7 +407,8 @@ components:
     Conversation:
       type: object
       additionalProperties: false
-      required: [conversation_id, lifecycle_state, created_at, updated_at]
+      required: [conversation_id, lifecycle_state, created_at, updated_at,
+                 last_user_activity_at, row_version]
       properties:
         conversation_id:
           type: string
@@ -352,12 +425,18 @@ components:
         updated_at:
           type: string
           format: date-time
-        last_message_at:
-          type: [string, "null"]
+        last_user_activity_at:
+          type: string
           format: date-time
         expires_at:
           type: [string, "null"]
           format: date-time
+        purge_after:
+          type: [string, "null"]
+          format: date-time
+        summary_version:
+          type: integer
+          minimum: 0
         row_version:
           type: integer
           minimum: 1
@@ -406,9 +485,17 @@ components:
           items:
             type: object
           maxItems: 50
+        metadata_filter_mode:
+          type: string
+          enum: [soft, strict]
+          default: soft
         stream:
           type: boolean
           default: false
+          description: |
+            Persistent streaming is disabled in the initial release and
+            returns CHAT_STREAMING_DISABLED. Stateless /api/v2/chat keeps
+            streaming unchanged.
         force_deterministic:
           type: boolean
           default: false
@@ -431,6 +518,9 @@ components:
           type: boolean
         history_manifest:
           $ref: "#/components/schemas/HistoryManifest"
+        clarification:
+          type: string
+          maxLength: 512
     Message:
       type: object
       additionalProperties: false
@@ -460,6 +550,14 @@ components:
         completed_at:
           type: [string, "null"]
           format: date-time
+        kb_ids_snapshot:
+          type: array
+          items:
+            type: string
+          maxItems: 50
+        metadata_filter_mode_snapshot:
+          type: [string, "null"]
+          enum: [soft, strict, null]
     MessageList:
       type: object
       additionalProperties: false
@@ -515,12 +613,14 @@ components:
         default_days:
           type: integer
           minimum: 1
+          maximum: 365
         min_days:
           type: integer
           minimum: 1
         max_days:
           type: integer
           minimum: 1
+          maximum: 365
         purge_grace_days:
           type: integer
           minimum: 0
@@ -528,6 +628,10 @@ components:
           type: boolean
         sharing_enabled:
           type: boolean
+          const: false
+        legal_hold_enabled:
+          type: boolean
+          const: false
     RetentionAction:
       type: object
       additionalProperties: false
@@ -541,17 +645,33 @@ components:
         purge_after:
           type: [string, "null"]
           format: date-time
-    ConversationExport:
+    ExportRequest:
       type: object
       additionalProperties: false
-      required: [conversation, messages]
+      required: [format]
       properties:
-        conversation:
-          $ref: "#/components/schemas/Conversation"
-        messages:
-          type: array
-          items:
-            $ref: "#/components/schemas/Message"
+        format:
+          type: string
+          enum: [json, markdown]
+    ExportResponse:
+      type: object
+      additionalProperties: false
+      required: [format, content, content_type, sha256, truncated]
+      properties:
+        format:
+          type: string
+          enum: [json, markdown]
+        content:
+          type: string
+          maxLength: 5242880
+        content_type:
+          type: string
+          enum: [application/json, text/markdown]
+        sha256:
+          type: string
+          pattern: "^sha256:[0-9a-f]{64}$"
+        truncated:
+          type: boolean
     Error:
       type: object
       additionalProperties: false
@@ -560,12 +680,19 @@ components:
         code:
           type: string
           enum:
-            - CHAT_VALIDATION_ERROR
             - CHAT_AUTH_REQUIRED
+            - CHAT_ANONYMOUS_HISTORY_DISABLED
+            - CHAT_VALIDATION_ERROR
             - CHAT_CONVERSATION_NOT_FOUND
             - CHAT_CONVERSATION_FORBIDDEN
+            - CHAT_CONVERSATION_INVALID
+            - CHAT_STATE_CONFLICT
             - CHAT_IDEMPOTENCY_CONFLICT
+            - CHAT_MESSAGE_TOO_LARGE
             - CHAT_RETENTION_POLICY_VIOLATION
+            - CHAT_STREAMING_DISABLED
+            - CHAT_REWRITE_CLARIFICATION_REQUIRED
+            - CHAT_SUMMARY_UNAVAILABLE
             - CHAT_STORE_UNAVAILABLE
             - CHAT_INTERNAL_ERROR
         message:
