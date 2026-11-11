@@ -595,6 +595,26 @@ specifications:
       ADR-045; retracts no existing decision and leaves Spec 001 /
       ADR-0002 in force; cross-references the 2026-11-03 planning session
 
+  - number: "041"
+    title: >-
+      Organization name lookup for company-conditioned campaign history
+    repository: retriva-crm-assistant
+    path: specs/041-organization-name-lookup
+    status: proposed
+    allocated: "2026-11-11"
+    notes: >-
+      allocated in the single project-wide specification sequence per
+      Constitution v1.2 §43; verified next free number after Spec 040;
+      additive, read-only, flag-free organization-name lookup that
+      resolves a company NAME to canonical organization_id(s) for the
+      existing get_company_campaign_history chat tool; tenant-scoped
+      permission-gated CRM route using VIEW_CAMPAIGN_HISTORY, bounded
+      default 10 / hard maximum 25, deterministic exact-then-prefix
+      ordering, MERGED-shell canonicalization, and contract-only
+      fields; companion to the 2026-11-11 Spec 040 addendum for forced
+      adjacent-ambiguity admission; owner review is the acceptance gate
+      (§37) and no deployment is performed by this change
+
 adrs:
   - number: "001"
     title: Generic session attachment processing
