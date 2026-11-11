@@ -625,16 +625,20 @@ specifications:
     notes: >-
       allocated in the single project-wide specification sequence per
       Constitution v1.2 §43; verified next free number after Spec 041
-      by registry and filesystem sweep; Phase 0 governance pack only —
-      no implementation; proposes a core-owned PostgreSQL chat schema
+      by registry and filesystem sweep; REVISION 1 dated 2026-11-11:
+      owner decision CHANGES_REQUESTED, with D-1..D-20 recorded as
+      accepted within the pack and the architectural corrections
+      2.1–2.8 applied; the pack remains PROPOSED and implementation is
+      NOT AUTHORIZED; proposes a core-owned PostgreSQL chat schema
       under a core.chat stream with FORCE RLS and fail-closed tenant
-      context, a single bounded history-assembly service, hybrid RAG
-      query rewriting with strict validation, additive conversation
-      APIs with stateless compatibility, server-backed WebUI
-      transcripts, explicit retention/deletion, and conversation
-      history that never authorizes; companion ADR-046; owner review is
-      the acceptance gate (§37/§42) and no deployment or provider call
-      is performed by this change
+      context, a single bounded history-assembly service, per-turn
+      KB/filter snapshots, conservative default-off provider-backed
+      rewriting/summarization, additive conversation APIs with a
+      byte-compatible stateless /api/v2/chat, server-backed WebUI
+      transcripts, explicit retention/purge and anonymous-history
+      fail-closed policy, and conversation history that never
+      authorizes; companion ADR-046; owner final acceptance remains the
+      gate (§37/§42) and no deployment or provider call is performed
 
 adrs:
   - number: "001"
@@ -1229,13 +1233,18 @@ adrs:
     notes: >-
       allocated in the single project-wide ADR sequence per Constitution
       v1.2 §43; verified next free number after ADR 045 by registry and
-      filesystem sweep; proposes PostgreSQL as the conversation
-      authority with a recommended core-owned chat schema (Apache-2.0
+      filesystem sweep; REVISION 1 dated 2026-11-11: owner decision
+      CHANGES_REQUESTED, with D-1..D-20 recorded and the architectural
+      corrections 2.1–2.8 applied; the ADR remains PROPOSED and
+      implementation is NOT AUTHORIZED; records PostgreSQL as the
+      conversation authority with a Core-owned chat schema (Apache-2.0
       platform, core.chat stream, migrator-owned, FORCE RLS,
-      least-privilege retriva_core), a single bounded history-assembly
-      service, untrusted history that never authorizes, hybrid RAG
-      rewriting with strict validation, additive API and server-backed
-      WebUI transcript, explicit retention/deletion, no Qdrant
-      transcript storage, and no provider call in Phase 0; companion
-      Spec 042; owner acceptance is the gate and implementation is not
-      authorized
+      least-privilege retriva_core), the explicit Core/Gateway/WebUI
+      responsibility split, the message write transaction and streaming
+      semantics, a single validated history DTO and assembler,
+      untrusted assembly that never authorizes, conservative
+      default-off provider-backed rewriting/summarization, per-turn
+      KB/filter snapshots, additive API with byte-compatible stateless
+      /api/v2/chat, explicit retention/purge, anonymous-history
+      fail-closed policy, no Qdrant transcript storage, and no provider
+      call; companion Spec 042; owner final acceptance is the gate
