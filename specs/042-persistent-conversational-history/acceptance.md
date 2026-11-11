@@ -116,7 +116,7 @@ assistant-claim cases (H) are added.
     retry.
 67. **(2.3)** Partial assistant turns are never model-visible.
 68. **(2.2, §3)** A client cannot submit authoritative prior messages.
-69. **(§3)** A client cannot inject system or tool history.
+69. **(§3)** A client cannot inject system, assistant, or tool history (fake assistant/tool messages included).
 70. **(§3)** Core's generic OpenAI-compatible proxy remains isolated
     from conversation authority and cannot attach to a conversation id
     without Gateway authorization.
