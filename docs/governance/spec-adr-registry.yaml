@@ -615,6 +615,27 @@ specifications:
       adjacent-ambiguity admission; owner review is the acceptance gate
       (§37) and no deployment is performed by this change
 
+  - number: "042"
+    title: >-
+      Persistent conversational history for Retriva chat sessions
+    repository: retriva-core
+    path: specs/042-persistent-conversational-history
+    status: proposed
+    allocated: "2026-11-11"
+    notes: >-
+      allocated in the single project-wide specification sequence per
+      Constitution v1.2 §43; verified next free number after Spec 041
+      by registry and filesystem sweep; Phase 0 governance pack only —
+      no implementation; proposes a core-owned PostgreSQL chat schema
+      under a core.chat stream with FORCE RLS and fail-closed tenant
+      context, a single bounded history-assembly service, hybrid RAG
+      query rewriting with strict validation, additive conversation
+      APIs with stateless compatibility, server-backed WebUI
+      transcripts, explicit retention/deletion, and conversation
+      history that never authorizes; companion ADR-046; owner review is
+      the acceptance gate (§37/§42) and no deployment or provider call
+      is performed by this change
+
 adrs:
   - number: "001"
     title: Generic session attachment processing
@@ -1196,3 +1217,25 @@ adrs:
       mode-off+flag-off rollback; ratifies the CAMPAIGN_COUNT stopgap as
       a grandfathered fast path; companion to Spec 040; Phase B is
       authorized and Phases C-E remain gated
+
+  - number: "046"
+    title: >-
+      Persistent conversational history — authority, storage, and
+      prompt use
+    repository: retriva-core
+    path: docs/adr/adr-046-persistent-conversational-history.md
+    status: proposed
+    allocated: "2026-11-11"
+    notes: >-
+      allocated in the single project-wide ADR sequence per Constitution
+      v1.2 §43; verified next free number after ADR 045 by registry and
+      filesystem sweep; proposes PostgreSQL as the conversation
+      authority with a recommended core-owned chat schema (Apache-2.0
+      platform, core.chat stream, migrator-owned, FORCE RLS,
+      least-privilege retriva_core), a single bounded history-assembly
+      service, untrusted history that never authorizes, hybrid RAG
+      rewriting with strict validation, additive API and server-backed
+      WebUI transcript, explicit retention/deletion, no Qdrant
+      transcript storage, and no provider call in Phase 0; companion
+      Spec 042; owner acceptance is the gate and implementation is not
+      authorized
