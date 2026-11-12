@@ -2,17 +2,30 @@
 
 ## Status
 
-**CHANGES_REQUESTED** — Revision 1 (2026-11-11).  The owner decisions
-D-1..D-20 are recorded as accepted owner decisions within the pack and
-this ADR; the pack and ADR themselves are **not accepted** and
-implementation is **not authorized**.  Registry status remains
-`proposed` because the registry vocabulary has no changes-requested
-value; the dated revision is recorded here and in the registry notes.
+**ACCEPTED BY DELEGATION** — 2026-11-12.
+Revision 1: 2026-11-11 (CHANGES_REQUESTED); accepted by delegation
+2026-11-12.
+
+Acceptance record: the owner's Authority block delegated formal
+acceptance conditionally on a fresh full-PASS verification of the
+Revision 1 checklist and passing governance tests.  The fresh
+verification produced a 10/10 PASS table; the only gap found (acceptance
+test 69 now explicitly covers fake assistant history) was fixed in
+commit `c9ccad710ada3323b434a2f6a079f6cb4d283b24` before the final
+verification.  Constitution integrity and governance registry tests
+pass (15 passed) before and after this recording.  This ADR and Spec 042
+are therefore **ACCEPTED BY DELEGATION** on 2026-11-12, on that basis
+and condition.  The acceptance is auditable and reversible in-workspace;
+the owner may revoke it with a follow-up instruction.  Implementation,
+including Phase 1, remains **NOT AUTHORIZED** and awaits an explicit
+owner implementation dispatch.
+
 Companion to Spec 042
 (`retriva-core/specs/042-persistent-conversational-history/`).
 
 - **Repository:** retriva-core (primary platform ownership)
-- **Deciders:** Retriva owner (final acceptance pending)
+- **Deciders:** Retriva owner (acceptance delegated and exercised
+  2026-11-12)
 - **Relates:** ADR-0001 (Gateway agent loop), Spec 001 (hybrid intent
   routing), Spec 040 and both routing addenda, Spec 024 / ADR-029
   (shared PostgreSQL platform), Spec 028 / ADR-033 (PostgreSQL
