@@ -650,7 +650,7 @@ specifications:
       Markdown exports
     repository: retriva-crm-assistant
     path: specs/043-icp-acp-cco-version-navigation
-    status: proposed
+    status: accepted
     allocated: "2026-11-12"
     notes: >-
       allocated in the single project-wide specification sequence per
@@ -666,7 +666,11 @@ specifications:
       authoritative with no git-in-service, ACP PostgreSQL RLS plus an
       honest deployment-wide SQLite CCO/ICP limitation with a scope
       seam for later tenant keying, and Phase 5 auto-mirror deferred
-      behind a fresh owner decision; companion ADR-047
+      behind a fresh owner decision; companion ADR-047; OWNER-ACCEPTED
+      on 2026-11-12 by direct owner answer ("Accept the pack as
+      proposed. Authorize implementing Phases 1-4"); Phase 1–4
+      implementation authorized in-workspace; Phase 5 remains deferred
+      and deployment/live walkthrough remain reserved
 
 
 adrs:
@@ -1287,7 +1291,7 @@ adrs:
       ICP/ACP/CCO version navigation, provenance, and exports
     repository: retriva-crm-assistant
     path: docs/adr/adr-047-icp-acp-cco-version-navigation.md
-    status: proposed
+    status: accepted
     allocated: "2026-11-12"
     notes: >-
       allocated in the single project-wide ADR sequence per Constitution
@@ -1304,4 +1308,8 @@ adrs:
       downloads replace service-side git, tenant segregation applies
       with ACP RLS and a documented deployment-wide SQLite CCO/ICP
       limitation plus a scope seam, and Phase 5 auto-mirror is deferred
-      behind a fresh owner decision; companion Spec 043
+      behind a fresh owner decision; companion Spec 043; OWNER-ACCEPTED
+      on 2026-11-12 by direct owner answer ("Accept the pack as
+      proposed. Authorize implementing Phases 1-4"); Phase 1–4
+      implementation authorized in-workspace; Phase 5 remains deferred
+      and deployment/live walkthrough remain reserved
