@@ -620,7 +620,7 @@ specifications:
       Persistent conversational history for Retriva chat sessions
     repository: retriva-core
     path: specs/042-persistent-conversational-history
-    status: proposed
+    status: accepted
     allocated: "2026-11-11"
     notes: >-
       allocated in the single project-wide specification sequence per
@@ -637,8 +637,12 @@ specifications:
       byte-compatible stateless /api/v2/chat, server-backed WebUI
       transcripts, explicit retention/purge and anonymous-history
       fail-closed policy, and conversation history that never
-      authorizes; companion ADR-046; owner final acceptance remains the
-      gate (§37/§42) and no deployment or provider call is performed
+      authorizes; companion ADR-046; ACCEPTED BY DELEGATION on
+      2026-11-12 under the owner's Authority block after a fresh 10/10
+      PASS verification and passing governance tests; implementation
+      remains NOT AUTHORIZED and awaits an explicit owner
+      implementation dispatch; auditable and reversible in-workspace;
+      no deployment or provider call is performed
 
 adrs:
   - number: "001"
@@ -1228,7 +1232,7 @@ adrs:
       prompt use
     repository: retriva-core
     path: docs/adr/adr-046-persistent-conversational-history.md
-    status: proposed
+    status: accepted
     allocated: "2026-11-11"
     notes: >-
       allocated in the single project-wide ADR sequence per Constitution
@@ -1247,4 +1251,8 @@ adrs:
       KB/filter snapshots, additive API with byte-compatible stateless
       /api/v2/chat, explicit retention/purge, anonymous-history
       fail-closed policy, no Qdrant transcript storage, and no provider
-      call; companion Spec 042; owner final acceptance is the gate
+      call; companion Spec 042; ACCEPTED BY DELEGATION on 2026-11-12
+      under the owner's Authority block after a fresh 10/10 PASS
+      verification and passing governance tests; implementation
+      remains NOT AUTHORIZED and awaits an explicit owner
+      implementation dispatch; auditable and reversible in-workspace
