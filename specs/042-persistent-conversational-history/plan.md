@@ -1,8 +1,10 @@
 # Plan — Persistent Conversational History (Spec 042)
 
-Status: **CHANGES_REQUESTED** — Revision 1 (2026-11-11).  The owner
-decisions D-1..D-20 are recorded as accepted within the pack; the pack
-itself is not accepted and implementation is not authorized.
+Status: **ACCEPTED BY DELEGATION** — 2026-11-12.
+Revision 1: 2026-11-11 (CHANGES_REQUESTED); accepted by delegation
+2026-11-12 on a fresh 10/10 PASS verification and passing governance
+tests.  Implementation remains **NOT AUTHORIZED**; Phase 1 awaits an
+explicit owner implementation dispatch.
 
 ## Phase 0 — Governance revision (this turn)
 
@@ -11,8 +13,12 @@ itself is not accepted and implementation is not authorized.
 3. Re-present the revised pack and ADR as CHANGES_REQUESTED /
    proposed.  No implementation.
 
-Gate 0: owner `Accept` / `Accept with changes` / `Reject`.  Phase 1
-does not begin without `Accept`.
+Gate 0: **PASSED by delegated acceptance on 2026-11-12** on the
+owner's Authority block, after a fresh 10/10 PASS verification and
+passing governance tests.  The acceptance is auditable and reversible
+in-workspace; the owner may revoke it with a follow-up instruction.
+Implementation items remain unchecked and Phase 1 does not begin until
+an explicit owner implementation dispatch.
 
 ## Phase 1 — PostgreSQL foundation
 

@@ -1,8 +1,10 @@
 # Tasks — Persistent Conversational History (Spec 042)
 
-Status: **CHANGES_REQUESTED** — Revision 1 (2026-11-11).  No
-implementation task is authorized until the owner accepts the pack and
-ADR-046.
+Status: **ACCEPTED BY DELEGATION** — 2026-11-12.
+Revision 1: 2026-11-11 (CHANGES_REQUESTED); accepted by delegation
+2026-11-12 on a fresh 10/10 PASS verification and passing governance
+tests.  Implementation remains **NOT AUTHORIZED**; Phase 1 awaits an
+explicit owner implementation dispatch.
 
 ## Phase 0 — Governance revision
 - [x] 0.1 Re-verify the four repository HEADs and clean trees.
@@ -15,13 +17,19 @@ ADR-046.
 - [x] 0.5 Add the 25 revision-specific acceptance requirements and the
       five assistant-claim cases.
 - [x] 0.6 Run the constitution integrity and governance registry tests.
-- [ ] 0.7 Owner final decision (`Accept` / `Accept with changes` /
-      `Reject`).
+- [x] 0.7 Revision gate: accepted by delegation on 2026-11-12 under
+      the owner's Authority block, after a fresh 10/10 PASS
+      verification and passing governance tests.  Implementation items
+      remain unchecked; Phase 1 awaits an explicit owner implementation
+      dispatch.
 
-Gate 0: no implementation before explicit acceptance.
+Gate 0: **PASSED by delegated acceptance on 2026-11-12.**  No
+implementation begins until an explicit owner implementation dispatch;
+the acceptance is auditable and reversible in-workspace.
 
 ## Phase 1 — PostgreSQL foundation
-Entry: owner acceptance.
+Entry: explicit owner implementation dispatch (revision accepted by
+delegation 2026-11-12 but implementation not authorized).
 - [ ] 1.1 Register `core.chat` V001; schema, tables, indexes, FKs.
 - [ ] 1.2 RLS/FORCE RLS, `tenant_isolation`, fail-closed context.
 - [ ] 1.3 Migrator ownership and least-privilege `retriva_core`

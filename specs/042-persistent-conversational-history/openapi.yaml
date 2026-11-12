@@ -1,9 +1,13 @@
 openapi: 3.1.0
 info:
-  title: Retriva Conversations API (PROPOSED, Spec 042 Revision 1)
-  version: 0.2.0-proposed
+  title: Retriva Conversations API (ACCEPTED BY DELEGATION, Spec 042 Revision 1)
+  version: 0.2.0-accepted
   description: |
-    PROPOSED persistent-conversation contract. No implementation exists.
+    ACCEPTED BY DELEGATION on 2026-11-12 under the owner's Authority
+    block, after a fresh 10/10 PASS verification of Revision 1 and
+    passing governance tests. No implementation exists; implementation
+    remains not authorized and awaits an explicit owner implementation
+    dispatch. The acceptance is auditable and reversible in-workspace.
     `/api/v2/chat` remains the byte-compatible stateless path; persistent
     sends use only `POST /api/v2/conversations/{conversation_id}/messages`.
     The server is the authority for conversation and turn storage; clients

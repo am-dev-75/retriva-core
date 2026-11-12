@@ -1,6 +1,7 @@
 # Spec 042 — Persistent Conversational History for Retriva Chat Sessions
 
-Status: **CHANGES_REQUESTED** — Revision 1 (2026-11-11)
+Status: **ACCEPTED BY DELEGATION** — 2026-11-12
+Revision 1: 2026-11-11 (CHANGES_REQUESTED); accepted by delegation 2026-11-12
 Number: 042 (project-wide specification sequence; unchanged)
 Repository: `retriva-core` (primary platform ownership)
 Companion ADR: `retriva-core/docs/adr/adr-046-persistent-conversational-history.md`
@@ -13,13 +14,23 @@ CRM ADR-018 / ADR-029, Spec 019–023, Spec 038 §12, Spec 041.
 
 Owner decision record: Spec 042 and ADR-046 were returned
 **CHANGES_REQUESTED** on 2026-11-11.  The owner decisions D-1..D-20 in
-§20 are now recorded as accepted owner decisions *inside this pack*.
-The pack itself is **not accepted** and implementation is **not
-authorized** until the owner records `Accept` (or `Accept with
-changes` and the revised pack is explicitly `ACCEPTED`).  The registry
-entry remains `status: proposed` because the registry vocabulary has
-no changes-requested value; the dated revision is recorded here and in
-the registry notes.  The accepted current-state audit is preserved in
+§20 are recorded as accepted owner decisions inside this pack.
+
+Acceptance record (2026-11-12): the owner's Authority block delegated
+formal acceptance conditionally: if every verification row of the fresh
+Revision 1 checklist is PASS and the governance tests pass, the
+revision is accepted by delegation and the lifecycle proceeds.  A fresh
+complete pass produced a 10/10 PASS verification table; the only gap
+found (acceptance test 69 now explicitly covers fake assistant history)
+was fixed in commit `c9ccad710ada3323b434a2f6a079f6cb4d283b24` before
+the final verification.  Constitution integrity and governance registry
+tests pass (15 passed) before and after this recording.  The revision
+is therefore **ACCEPTED BY DELEGATION** on 2026-11-12, on the basis and
+condition above.  This acceptance is auditable and reversible
+in-workspace; the owner may revoke it with a follow-up instruction.
+Implementation, including Phase 1, remains **NOT AUTHORIZED** and
+awaits an explicit owner implementation dispatch.  The registry entries
+move to `accepted`; the current-state audit remains preserved in
 `current-state-audit.md` (Revision 1 note only).
 
 ## 1. Problem and accepted current state
