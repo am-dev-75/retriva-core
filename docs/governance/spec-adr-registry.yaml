@@ -672,6 +672,161 @@ specifications:
       implementation authorized in-workspace; Phase 5 remains deferred
       and deployment/live walkthrough remain reserved
 
+  - number: "044"
+    title: >-
+      Read-only company-list attachment resolution
+    repository: retriva-crm-assistant
+    path: specs/044-company-list-attachment-resolution
+    status: accepted
+    allocated: "2026-11-28"
+    notes: >-
+      registry backfill on 2026-11-28: the pack was found on disk
+      UNREGISTERED (first committed 2026-11-25, c0d026a) and is recorded
+      here to restore Constitution v1.2 §43 collision detection (root
+      cause: test_governance_registry.py checks registry-to-disk only and
+      lacks the §43 disk-to-registry direction; governed follow-up
+      recorded as Spec 049 OP-14); the
+      backfill date is recorded as the allocation date because no
+      pre-presentation allocation exists; status recorded faithfully
+      from the spec header "ACCEPTED (by delegated verification; owner
+      walkthrough remains the operational acceptance gate under
+      Constitution §37)"; read-only CRM route
+      /api/v2/crm/campaigns/resolve-company-list and gateway tool
+      resolve_campaign_company_list_attachment; no companion ADR; §3.3
+      superseded in part by Spec 049 / ADR-048 on their acceptance
+
+  - number: "045"
+    title: >-
+      Presence-independent grace check and draft-campaign preparation
+    repository: retriva-crm-assistant
+    path: specs/045-presence-independent-grace-check-and-draft-campaign
+    status: accepted
+    allocated: "2026-11-28"
+    notes: >-
+      registry backfill on 2026-11-28: the pack was found on disk
+      UNREGISTERED (first committed 2026-11-26, 96f6e84) and is recorded
+      here to restore Constitution v1.2 §43 collision detection (root
+      cause: test_governance_registry.py checks registry-to-disk only and
+      lacks the §43 disk-to-registry direction; governed follow-up
+      recorded as Spec 049 OP-14); the
+      backfill date is recorded as the allocation date; status recorded
+      faithfully from the spec header "ACCEPTED (by delegated
+      verification; owner walkthrough remains the operational
+      acceptance gate under Constitution §37)"; NO_RECORDED_MATCH
+      unmatched-entry verdict with verbatim caveats and the
+      stage-company-list route; no companion ADR; §2.1 (verbatim
+      caveats), §2.2 ("never absent") and §4.3 prompt item 16d are
+      superseded by Spec 049 / ADR-048 on their acceptance (owner
+      decision OD-2, 2026-11-28); §3 draft-campaign flow unchanged
+
+  - number: "046"
+    title: >-
+      Company-website resolution and attachment-retry routing
+    repository: retriva-crm-assistant
+    path: specs/046-company-website-resolution-and-retry-routing
+    status: accepted
+    allocated: "2026-11-28"
+    notes: >-
+      registry backfill on 2026-11-28: the pack was found on disk
+      UNREGISTERED (first committed 2026-11-26, 8e863e9) and is recorded
+      here to restore Constitution v1.2 §43 collision detection (root
+      cause: test_governance_registry.py checks registry-to-disk only and
+      lacks the §43 disk-to-registry direction; governed follow-up
+      recorded as Spec 049 OP-14); the
+      backfill date is recorded as the allocation date; status recorded
+      faithfully from the spec header "ACCEPTED (by delegated
+      verification; the owner walkthrough on a real attachment remains
+      the operational acceptance gate under Constitution §37)"; no
+      companion ADR; on acceptance of Spec 049 / ADR-048, §3 ("the
+      default 60 days is ONLY the draft-authoring default"; "no implicit
+      default policy exists and none may be introduced") is superseded
+      in part for read-only checks only (grace_store.DEFAULT_GRACE_DAYS
+      also becomes the read-only CRM_DEFAULT grace duration, never an
+      ACTIVE policy), the first §7 RESERVED item (implicit ACTIVE
+      default / bypassing the lifecycle) is resolved by owner decision
+      OD-3 for read-only checks only, and the §7 RESERVED audit/legal
+      posture of NO_RECORDED_MATCH is resolved by owner decision OD-2;
+      the §2.1 registrable-domain claim is corrected by Spec 049 D-6
+
+  - number: "047"
+    title: >-
+      Domain-ownership conflicts: early detection and review-only
+      holder surfacing
+    repository: retriva-crm-assistant
+    path: specs/047-import-domain-ownership-conflicts
+    status: accepted
+    allocated: "2026-11-28"
+    notes: >-
+      registry backfill on 2026-11-28: the pack was found on disk
+      UNREGISTERED (first committed 2026-11-27, bdec7f3) and is recorded
+      here to restore Constitution v1.2 §43 collision detection (root
+      cause: test_governance_registry.py checks registry-to-disk only and
+      lacks the §43 disk-to-registry direction; governed follow-up
+      recorded as Spec 049 OP-14); the
+      backfill date is recorded as the allocation date; status recorded
+      faithfully from the spec header "ACCEPTED (by delegated
+      verification; live resolution of the owner's conflict remains the
+      owner's business decision)"; no companion ADR; coverage of the
+      intra-batch shared-domain case remains unverified and out of
+      scope of Spec 049
+
+  - number: "048"
+    title: >-
+      Retry forensics and disposition-aware conflict recovery
+    repository: retriva-crm-assistant
+    path: specs/048-retry-forensics-and-disposition-aware-recovery
+    status: accepted
+    allocated: "2026-11-28"
+    notes: >-
+      registry backfill on 2026-11-28: the pack was found on disk
+      UNREGISTERED (first committed 2026-11-27, 8342d8f) and is recorded
+      here to restore Constitution v1.2 §43 collision detection (root
+      cause: test_governance_registry.py checks registry-to-disk only and
+      lacks the §43 disk-to-registry direction; governed follow-up
+      recorded as Spec 049 OP-14); the
+      backfill date is recorded as the allocation date; status recorded
+      faithfully from the spec header "ACCEPTED (by delegated
+      verification; live-data forensics and the live ownership
+      resolution remain reserved)"; no companion ADR
+
+  - number: "049"
+    title: >-
+      Evidence-scoped presence verdicts, addressed-history presence
+      check, and organization directory
+    repository: retriva-crm-assistant
+    path: specs/049-evidence-scoped-presence-and-organization-directory
+    status: proposed
+    allocated: "2026-11-28"
+    notes: >-
+      allocated in the single project-wide specification sequence per
+      Constitution v1.2 §43 before first presentation as PROPOSED;
+      verified next free number after Spec 048 by registry and
+      filesystem sweep across all repositories (after backfilling the
+      unregistered 044-048); Phase 0 governance pack only, owner
+      acceptance reserved and implementation NOT AUTHORIZED (owner
+      decision OD-4, 2026-11-28); records owner decisions OD-1..OD-4 of
+      2026-11-28: deterministic-hemisphere rigidity fix only (routing
+      redesign deferred to a later separate pack, number not allocated
+      here), evidence-scoped per-entry verdicts with one server-built
+      scope line and caveats only where they apply, a read-only
+      recall-oriented addressed-history presence check distinct from
+      the write-authorizing identity ladder, a read-only organization
+      directory, and a CRM-default (60 days) grace fallback for
+      read-only checks labeled ACTIVE_POLICY | CRM_DEFAULT and never
+      persisted; supersedes on acceptance Spec 045 §2.1/§2.2/§4.3 item
+      16d, Spec 044 §3.3 where applicable and Spec 046 §3 for read-only
+      checks, and resolves the Spec 046 §7 RESERVED items on the implicit
+      default and the NO_RECORDED_MATCH posture; amends through ADR-048
+      ADR-043 Decision 1 (no production default duration; no guessed
+      locale, UTC labeled) and Decision 4 (non-canonical read-only grace
+      assessment outside eligibility.py) for read-only checks only;
+      two default-off gates under §18 (CRM_PRESENCE_CHECK_ENABLED
+      server-side, AGENT_CRM_PRESENCE_TOOLS_ENABLED model-facing) and an
+      unconditional gateway campaign-passthrough denylist for the two
+      new routes; revision 2 on 2026-11-28 after adversarial review;
+      records the registry CI disk-to-registry gap as follow-up OP-14;
+      companion ADR-048
+
 
 adrs:
   - number: "001"
@@ -1313,3 +1468,36 @@ adrs:
       proposed. Authorize implementing Phases 1-4"); Phase 1–4
       implementation authorized in-workspace; Phase 5 remains deferred
       and deployment/live walkthrough remain reserved
+
+  - number: "048"
+    title: >-
+      Evidence-scoped presence verdicts, recall-oriented read-only
+      presence matching, and a CRM-default grace fallback for read-only
+      checks
+    repository: retriva-crm-assistant
+    path: docs/adr/adr-048-evidence-scoped-presence-verdicts-and-crm-default-grace.md
+    status: proposed
+    allocated: "2026-11-28"
+    notes: >-
+      allocated in the single project-wide ADR sequence per Constitution
+      v1.2 §43 before first presentation as PROPOSED; verified next free
+      number after ADR 047 by registry and filesystem sweep across all
+      repositories; owner acceptance reserved and implementation NOT
+      AUTHORIZED; on acceptance amends in part ADR-043 Decision 1 (no
+      production default duration; no guessed locale) and Spec 038 D-4
+      for read-only checks only (CRM default
+      grace_store.DEFAULT_GRACE_DAYS applied when zero ACTIVE policies
+      exist, timezone UTC labeled, never persisted, no fallback on an
+      inconsistent or unavailable policy store; the constant's dual role
+      is a governed change) and ADR-043 Decision 4 (the read-only grace
+      assessment is a non-canonical recency-plus-duration computation
+      outside eligibility.py that never claims eligibility) while
+      canonical audience analysis, selection, commit and eligibility
+      decisions keep the fail-closed rule; supersedes in part Spec 046
+      §3 for read-only checks; records evidence-scoped server-computed
+      grace verdicts replacing the Spec 045 verbatim caveats,
+      recall-oriented presence matching separate from the
+      write-authorizing identity ladder, a single registrable-domain
+      implementation in retriva-web-research, and two default-off gates
+      under §18 plus an unconditional gateway passthrough denylist;
+      revision 2 on 2026-11-28; companion Spec 049
