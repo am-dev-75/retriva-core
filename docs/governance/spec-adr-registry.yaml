@@ -851,54 +851,77 @@ specifications:
       governance pack only, owner acceptance reserved and implementation
       NOT AUTHORIZED (owner decision OD-4, 2026-11-28); the routing pack
       deferred by Spec 049 under owner decision OD-1 (two packs,
-      rigidity first); revision 2 on 2026-11-28 after adversarial
-      review; records a verified finding that the implemented read-only
-      admission is destructive=False and admits 20 state-changing,
-      staging, artifact or paid tools, answered by a required closed
-      tool-effect contract (READ, SESSION_ARTIFACT, STAGING,
-      PAID_COMPUTE, STATE_CHANGE) with a test-pinned READ list and a
-      PURE_READ admission used on every path called read-only, including
-      a proposed conformance fix of the existing v2 FAMILY and forced
-      read-only paths; deterministic patterns used for safety only
-      (closed safety-terminal set T1-T5 where T1 is every engine
-      AGENT_LOOP command or safe-workflow route kept on its served path,
-      negation / hypothetical / quoting / consequential candidates
-      without an explicit verb / multi-intent without a consequential
-      clause demoted to constraints and served PURE_READ); the
-      R-HYPOTHETIC e-se precision fix and the closure of a verified
-      clause-split hypothetical-command bypass under a governed
-      safety-pattern procedure; one set-valued semantic plane decision
-      (planes subset of KB and DATA, families validated by Core against
-      the request catalog, confidence, write_requested that never
-      enables a write, closed clarify) on router schema and prompt v3
-      alongside the unchanged v2 with v3-only Core timeout settings; a
-      catalog v3 of READ tool cards plus a KB card conditional on owner
-      approval; a pure-read default on uncertain or failed routing of
+      rigidity first); revision 2 on 2026-11-28 and revision 3 on
+      2026-11-29 after adversarial reviews; revision 3 rebases on the
+      implemented and accepted Spec 049 (gateway 7fe922e; Spec 050 lands
+      second and declares effect READ on check_addressed_history_presence
+      and search_organization_directory and at the _with_presence_tools
+      copy sites; registry 75 tools, or 77 with
+      AGENT_CRM_PRESENCE_TOOLS_ENABLED); records a verified finding that
+      the implemented read-only admission is destructive=False and
+      admits 20 state-changing, staging, artifact or paid tools,
+      answered by a required closed tool-effect contract (READ,
+      SESSION_ARTIFACT, STAGING, PAID_COMPUTE, STATE_CHANGE) with a
+      test-pinned READ list per Spec 049 flag state and the admissions
+      PURE_READ (writes_allowed false) and READ_ARTIFACT (READ plus the
+      session export) on every path called read-only, including a
+      proposed unconditional conformance fix of the existing v2 FAMILY
+      and forced read-only paths that amends the implemented Spec 040
+      addendum 2026-11-09 item 4 and the still-PROPOSED addendum
+      2026-11-11 (only forced safe-workflow routes keep
+      destructive=False); deterministic patterns used for safety only
+      (closed safety-terminal set T1-T5 where T1a consequential commands
+      keep their served path, T1b-read status routes are served
+      read-only without a router call, and T1b-workflow routes keep
+      today's admission confirmed by one narrowing-only router call
+      under active; negation / hypothetical / quoting / consequential
+      candidates without an explicit verb / multi-intent without a
+      consequential clause demoted to constraints); the R-HYPOTHETIC
+      e-se precision fix and the closure of a verified clause-split
+      hypothetical-command bypass (18 Italian and English shapes) by a
+      conditional-subordinator veto on command clauses that never
+      touches a read, under a governed safety-pattern procedure (no
+      change in the 359 dataset texts or the gateway golden tests); one
+      set-valued semantic plane decision (planes subset of KB and DATA,
+      families validated by Core against the request catalog,
+      confidence, write_requested and attachment_referenced that can
+      only narrow, closed clarify, a closed template for writes the
+      engine does not recognize) on router schema and prompt v3
+      alongside the unchanged v2, with v3-only Core timeout settings and
+      a separate Core concurrency and rate lane so shadow and active v3
+      traffic cannot consume the live v2 router or Phase D classifier
+      limits; a catalog v3 of routable tool cards (no COMPANY_IMPORT
+      family: a recorded capability gap) plus a KB card conditional on
+      owner approval; a read default on uncertain or failed routing of
       non-terminal turns; a read-only search_knowledge_base agent-loop
-      tool delegating to Core vector retrieval with citations and
-      evidence classes; a typed plane_hint (auto | kb | data) honored
+      tool delegating to Core vector retrieval with a per-call timeout,
+      citations and evidence classes, narrower than plain RAG for empty
+      or unknown kb_ids; a typed plane_hint (auto | kb | data) honored
       and logged on the non-streaming, attachment and streaming paths
-      with force_deterministic kept as an alias; auto streaming parity
-      specified but deferred; categorical plane memory with a degraded
-      mode until Spec 042 is implemented (Spec 042 is not implemented
-      here; follow-up answering is an owner-visible limitation); a
-      content-free per-turn routing record and closed metrics; a
-      timeout-budget invariant for code defaults and profiles; routing,
-      write-safety, latency and answer-level gates on an owner-validated
-      engine-independent IT/EN corpus (165-case proposed seed and an
-      offline engine-only baseline in the pack); proposes ratifying the
-      implemented Spec 040 §6 band (WORKFLOW_ADJACENT included) and
-      accepting the still-PROPOSED Spec 040 addendum 2026-11-11 as
-      implemented; composes with Spec 049 without duplicating it and is
-      implementable in either order (the second lander declares effect
-      READ on the Spec 049 tools); on acceptance discharges Spec 049
-      D-31 (presence and directory tools reachable without an attachment
-      only through force_deterministic until Spec 050) via Spec 050
-      acceptance §G.4; five gateway settings of which three are
-      default-off behavior gates (AGENT_PLANE_ROUTER_MODE,
-      AGENT_KB_TOOL_ENABLED, AGENT_PLANE_HINT_ENABLED) plus a
-      default-off Core v3 flag and two v3 Core timeout settings under
-      §18, off -> shadow -> active, with six enumerated unflagged
+      with force_deterministic kept as an alias; attachment-session
+      turns that do not reference the file routed like plain turns
+      under active; auto streaming parity specified but deferred;
+      categorical plane memory with a degraded mode until Spec 042 is
+      implemented (Spec 042 is not implemented here; follow-up answering
+      is an owner-visible limitation); a content-free per-turn routing
+      record and closed metrics; a timeout-budget invariant for code
+      defaults and profiles; routing, write-safety, latency and
+      answer-level gates on an owner-validated engine-independent IT/EN
+      corpus (194-case proposed seed and an offline engine-only
+      baseline in the pack); proposes ratifying the implemented Spec 040
+      §6 band (WORKFLOW_ADJACENT included) and accepting the
+      still-PROPOSED Spec 040 addendum 2026-11-11 with its admission
+      amended by the conformance fix; composes with the implemented
+      Spec 049 without duplicating it, the KB prompt rule composing
+      inside agent_system_prompt() without editing either base prompt;
+      on acceptance discharges Spec 049 D-31 (presence and directory
+      tools reachable without an attachment only through
+      force_deterministic until Spec 050) via Spec 050 acceptance §G.4;
+      six gateway settings of which three are default-off behavior gates
+      (AGENT_PLANE_ROUTER_MODE, AGENT_KB_TOOL_ENABLED,
+      AGENT_PLANE_HINT_ENABLED) plus a default-off Core v3 flag and four
+      v3 Core settings (timeout, retries, lane concurrency, lane rate)
+      under §18, off -> shadow -> active, with six enumerated unflagged
       changes (spec §13.4); companion ADR-049
 
 adrs:
@@ -1593,27 +1616,36 @@ adrs:
       number after ADR 048 (allocated by commit 8815e97) by registry and
       filesystem sweep across all repositories; owner acceptance
       reserved and implementation NOT AUTHORIZED; revision 2 on
-      2026-11-28 after adversarial review; on acceptance amends in part
-      ADR-045 / Spec 040 D-1 (terminal set becomes the five safety
-      classes, T1 covering every engine AGENT_LOOP route), D-2 (band as
-      invocation window), D-3 / SC3 (intent kept, premise corrected:
-      destructive=False is replaced by a typed PURE_READ admission), D-4
-      (vocabulary freeze lifted only for governed safety-pattern
-      precision fixes and verified bypass closures), D-6 (one read-only
-      knowledge-base tool), SC4 (explicit plane preference on
-      streaming), SC5 / §8 no permissive fallback (an uncertain or
-      failed router on a non-terminal turn yields a pure read instead of
-      a closed CLARIFY; still no secondary model or provider), the SC5
-      router-input bullet and §9 invariant 6 (bounded KB card, only if
-      the owner approves Spec 050 OP-7), and §9 invariants 1, 2, 3, 4
-      and 7; amends in part the implemented Spec 040 addendum 2026-11-09
-      items 2, 4 and 5 when AGENT_PLANE_HINT_ENABLED=true (its
+      2026-11-28 and revision 3 on 2026-11-29 after adversarial reviews;
+      on acceptance amends in part ADR-045 / Spec 040 D-1 (terminal set
+      becomes the five safety classes, T1 split into consequential
+      commands kept as served, read-only status routes and
+      router-confirmed safe-workflow routes), D-2 (band as invocation
+      window), D-3 / SC3 (intent kept, premise corrected:
+      destructive=False is replaced by the typed PURE_READ and
+      READ_ARTIFACT admissions), D-4 (vocabulary freeze lifted only for
+      governed safety-pattern precision fixes and verified bypass
+      closures), D-6 (one read-only knowledge-base tool), SC4 (explicit
+      plane preference on streaming), SC5 / §8 no permissive fallback
+      (an uncertain or failed router on a non-terminal turn yields a
+      read instead of a closed CLARIFY; still no secondary model or
+      provider), the SC5 router-input bullet and §9 invariant 6 (bounded
+      KB card, only if the owner approves Spec 050 OP-7), and §9
+      invariants 1, 2, 3, 4 and 7; amends in part, unconditionally and
+      conditional only on Spec 050 OP-22, the implemented Spec 040
+      addendum 2026-11-09 item 4 and the still-PROPOSED addendum
+      2026-11-11 (forced read-only admission becomes READ_ARTIFACT, or
+      PURE_READ when vetoed; only forced safe-workflow routes keep
+      destructive=False); amends in part the addendum 2026-11-09 items
+      2, 4 and 5 further when AGENT_PLANE_HINT_ENABLED=true (its
       no-router-call matrix is kept); amends in part ADR-0002 / Spec 001
-      (vetoes select PURE_READ instead of RAG; the multi-intent
-      clarification applies when a clause carries a consequential
-      operation; streaming policy for the explicit preference); leaves
-      in force ADR-0002's governing invariant (now structural) and its
-      §11 interpretation (plane routing is workflow dispatch; no plane
-      changes model, provider or region), Spec 040 D-5, D-7..D-11 and
-      every accepted command and confirmation path; composes with
-      ADR-048 / Spec 049; companion Spec 050
+      (vetoes select PURE_READ instead of RAG under v3, and the veto is
+      widened to close a verified clause-splitting bypass; the
+      multi-intent clarification applies when a clause carries a
+      consequential operation; streaming policy for the explicit
+      preference); leaves in force ADR-0002's governing invariant (now
+      structural) and its §11 interpretation (plane routing is workflow
+      dispatch; no plane changes model, provider or region), Spec 040
+      D-5, D-7..D-11 and every accepted consequential command and
+      confirmation path; composes with the accepted and implemented
+      ADR-048 / Spec 049 (Spec 050 lands second); companion Spec 050
