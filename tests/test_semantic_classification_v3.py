@@ -268,6 +268,7 @@ def client(monkeypatch):
     monkeypatch.setattr(ic, "_rate_buckets", {})
     monkeypatch.setattr(ic, "_concurrency_semaphore", None)
     monkeypatch.setattr(ic, "_v3_semaphore", None)
+    monkeypatch.setattr(ic, "_v3_executor", None)
     from retriva.openai_api.main import app
     with TestClient(app) as test_client:
         yield test_client
@@ -390,6 +391,199 @@ def test_saturated_v3_lane_never_rejects_v2_or_phase_d(client, monkeypatch):
         assert len(fake_v2.calls) == 1
     finally:
         v3_sem.release()
+
+
+def _phase_d_helpers():
+    import importlib.util
+    import pathlib
+    path = pathlib.Path(__file__).with_name("test_intent_classification.py")
+    spec = importlib.util.spec_from_file_location("_phase_d_tests", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.FakeClassifier, module.VALID_REQUEST, module.AUTH
+
+
+class BlockingV3Classifier:
+    """Holds every v3 provider thread until released (L-1)."""
+
+    def __init__(self):
+        import threading as _t
+        self.release = _t.Event()
+        self.cancel_seen = []
+        self.thread_names = []
+
+    def classify(self, request, cancelled=None):
+        import threading as _t
+        self.thread_names.append(_t.current_thread().name)
+        self.release.wait(timeout=30)
+        self.cancel_seen.append(bool(cancelled is not None
+                                     and cancelled.is_set()))
+        return SemanticRouteDecisionV3.model_validate(dict(V3_DECISION))
+
+
+def test_v3_threads_past_budget_never_delay_v2_or_phase_d(client,
+                                                          monkeypatch):
+    """Revision 4 (L-1): v3 provider threads that outlive their budget run
+    on the v3 lane's own pool and keep holding the lane slot, so further
+    v3 calls are rejected instead of piling up, and v2 and Phase D calls
+    are served within their own budgets."""
+    import threading
+    import time as _time
+    import retriva.openai_api.routers.intent_classification as ic
+    FakeSemanticClassifier, VALID_V2 = _v2_helpers()
+    FakePhaseD, VALID_V1, AUTH_V1 = _phase_d_helpers()
+
+    monkeypatch.setattr(settings, "intent_classifier_plane_v3_enabled",
+                        True)
+    monkeypatch.setattr(
+        settings, "intent_classifier_plane_v3_timeout_seconds", 0.01)
+    monkeypatch.setattr(
+        settings, "intent_classifier_plane_v3_max_retries", 0)
+    monkeypatch.setattr(
+        settings, "intent_classifier_plane_v3_max_concurrent_requests", 2)
+    blocking = BlockingV3Classifier()
+    try:
+        _use(monkeypatch, blocking)
+        for _ in range(2):
+            r = client.post(ENDPOINT, json=V3_REQUEST, headers=V3_HEADERS)
+            assert r.status_code == 504, r.text
+            assert r.json()["error"]["code"] == "timeout"
+        # Both provider threads still run on the v3 pool, holding slots.
+        assert len(blocking.thread_names) == 2
+        assert all(n.startswith("intent-v3") for n in blocking.thread_names)
+        r = client.post(ENDPOINT, json=V3_REQUEST, headers=V3_HEADERS)
+        assert r.status_code == 429
+        assert r.json()["error"]["code"] == "concurrency_rejected"
+        assert len(blocking.thread_names) == 2
+
+        fake_v2 = FakeSemanticClassifier()
+        _use(monkeypatch, fake_v2)
+        t0 = _time.monotonic()
+        r = client.post(ENDPOINT, json=VALID_V2, headers=AUTH)
+        assert r.status_code == 200, r.text
+        fake_d = FakePhaseD()
+        _use(monkeypatch, fake_d)
+        r = client.post(ENDPOINT, json=VALID_V1, headers=AUTH_V1)
+        assert r.status_code == 200, r.text
+        assert _time.monotonic() - t0 < 2.0
+    finally:
+        blocking.release.set()
+    # When the threads end, the lane slots come back.
+    deadline = _time.monotonic() + 5
+    while len(blocking.cancel_seen) < 2 and _time.monotonic() < deadline:
+        _time.sleep(0.01)
+    assert blocking.cancel_seen == [True, True]   # cancel set on timeout
+    deadline = _time.monotonic() + 5
+    while _time.monotonic() < deadline:
+        if ic._semaphore_v3()._value == 2:
+            break
+        _time.sleep(0.01)
+    assert ic._semaphore_v3()._value == 2
+    _use(monkeypatch, FakeV3Classifier())
+    monkeypatch.setattr(
+        settings, "intent_classifier_plane_v3_timeout_seconds", 8.0)
+    r = client.post(ENDPOINT, json=V3_REQUEST, headers=V3_HEADERS)
+    assert r.status_code == 200, r.text
+    assert threading.active_count() < 200
+
+
+@pytest.mark.parametrize("headers", [AUTH, V3_HEADERS])
+def test_v3_body_with_flag_off_is_unsupported_with_or_without_lane(
+        client, monkeypatch, headers):
+    """Revision 4 (L-4)."""
+    monkeypatch.setattr(settings, "intent_classifier_plane_v3_enabled",
+                        False)
+    fake = FakeV3Classifier()
+    _use(monkeypatch, fake)
+    r = client.post(ENDPOINT, json=V3_REQUEST, headers=headers)
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == "unsupported_prompt_version"
+    assert fake.calls == []
+
+
+def test_v3_failures_log_a_content_free_line(client, monkeypatch, caplog):
+    """Revision 4 (L-13)."""
+    monkeypatch.setattr(settings, "intent_classifier_plane_v3_enabled",
+                        True)
+    _use(monkeypatch, FakeV3Classifier(
+        payload=_decision(families=["ACP"])))   # outside the catalog
+    with caplog.at_level(logging.INFO):
+        r = client.post(ENDPOINT, json=V3_REQUEST, headers=V3_HEADERS)
+    assert r.json()["error"]["code"] == "invalid_response"
+    assert "v3_failed code=invalid_response" in caplog.text
+    assert V3_REQUEST["message"] not in caplog.text
+    assert "Policies" not in caplog.text
+
+
+@pytest.mark.parametrize("override, value", [
+    ("intent_classifier_plane_v3_timeout_seconds", 0.5),
+    ("intent_classifier_plane_v3_timeout_seconds", 31.0),
+    ("intent_classifier_plane_v3_max_retries", 3),
+    ("intent_classifier_plane_v3_max_retries", -1),
+    ("intent_classifier_plane_v3_max_concurrent_requests", 0),
+    ("intent_classifier_plane_v3_rate_limit_per_minute", 0),
+])
+def test_v3_settings_are_validated_at_startup(monkeypatch, override, value):
+    """Revision 4 (L-3)."""
+    from retriva.intent_classification.base import (
+        IntentClassifierError, validate_classifier_settings)
+    monkeypatch.setattr(settings, "intent_classifier_enabled", True)
+    monkeypatch.setattr(settings, "intent_classifier_provider", "bedrock")
+    monkeypatch.setattr(settings, "intent_classifier_model", "eu.profile")
+    monkeypatch.setattr(settings, "intent_classifier_aws_region",
+                        "eu-central-1")
+    monkeypatch.setattr(settings, "intent_classifier_plane_v3_enabled", True)
+    validate_classifier_settings(settings)   # defaults are valid
+    monkeypatch.setattr(settings, override, value)
+    with pytest.raises(IntentClassifierError):
+        validate_classifier_settings(settings)
+    monkeypatch.setattr(settings, "intent_classifier_plane_v3_enabled",
+                        False)
+    validate_classifier_settings(settings)   # off: not checked
+
+
+def test_v3_strictness_revision_4():
+    """Revision 4 (L-11, L-12)."""
+    from retriva.intent_classification.semantic import (
+        SemanticV3Catalog, SemanticV3Hints)
+    bad_cat = {"families": [{"family": "ACP\n", "tools": [
+        {"name": "t", "description": ""}]}]}
+    with pytest.raises(Exception):
+        SemanticV3Catalog.model_validate(bad_cat)
+    with pytest.raises(Exception):
+        SemanticV3Catalog.model_validate(
+            {"families": [{"family": "ACP", "tools": []}]})
+    for missing in ("families", "clarify_reason", "reason_codes"):
+        payload = {k: v for k, v in V3_DECISION.items() if k != missing}
+        with pytest.raises(Exception):
+            SemanticRouteDecisionV3.model_validate(payload)
+    base = dict(V3_REQUEST["hints"])
+    for field, value in (("previous_planes", ["KB", "DATA"]),
+                         ("previous_families", ["CAMPAIGN", "ACP"]),
+                         ("previous_families", ["ACP", "ACP"])):
+        with pytest.raises(Exception):
+            SemanticV3Hints.model_validate({**base, field: value})
+
+
+def test_bedrock_clients_bound_timeouts_and_single_attempt(monkeypatch):
+    """Revision 4 (L-2): explicit botocore timeouts and one attempt per
+    lane; the v3 client uses the v3 timeout."""
+    from retriva.intent_classification.providers.bedrock import (
+        BedrockIntentClassifier)
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "test")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "test")
+    monkeypatch.setattr(
+        settings, "intent_classifier_plane_v3_timeout_seconds", 7.0)
+    adapter = object.__new__(BedrockIntentClassifier)
+    adapter._region = "eu-central-1"
+    adapter._client = adapter._build_client("eu-central-1", 4.0)
+    adapter._client_v3 = None
+    cfg = adapter._client.meta.config
+    assert (cfg.read_timeout, cfg.connect_timeout) == (4.0, 4.0)
+    assert cfg.retries["total_max_attempts"] == 1
+    v3 = adapter._client_for("3").meta.config
+    assert (v3.read_timeout, v3.connect_timeout) == (7.0, 7.0)
+    assert adapter._client_for("2") is adapter._client
 
 
 def test_v2_endpoint_unaffected_by_v3_flag(client, monkeypatch):

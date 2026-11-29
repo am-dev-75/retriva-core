@@ -422,6 +422,25 @@ def validate_classifier_settings(settings) -> None:
         raise IntentClassifierError(
             ClassifierErrorCode.INVALID_REQUEST,
             "INTENT_CLASSIFIER_MAX_REQUEST_BYTES must be positive")
+    if bool(getattr(settings, "intent_classifier_plane_v3_enabled", False)):
+        # Spec 050 revision 4 (L-3): the v3 lane's settings get the same
+        # bounds as the shared ones.
+        v3_timeout = float(settings.intent_classifier_plane_v3_timeout_seconds)
+        if not 1.0 <= v3_timeout <= 30.0:
+            raise IntentClassifierError(
+                ClassifierErrorCode.INVALID_REQUEST,
+                "INTENT_CLASSIFIER_PLANE_V3_TIMEOUT_SECONDS must be within "
+                "1..30")
+        if not 0 <= int(settings.intent_classifier_plane_v3_max_retries) <= 2:
+            raise IntentClassifierError(
+                ClassifierErrorCode.INVALID_REQUEST,
+                "INTENT_CLASSIFIER_PLANE_V3_MAX_RETRIES must be within 0..2")
+        for name in ("intent_classifier_plane_v3_max_concurrent_requests",
+                     "intent_classifier_plane_v3_rate_limit_per_minute"):
+            if int(getattr(settings, name)) <= 0:
+                raise IntentClassifierError(
+                    ClassifierErrorCode.INVALID_REQUEST,
+                    f"{name.upper()} must be positive")
     require_eu = bool(settings.intent_classifier_require_eu_residency)
     require_zdr = bool(settings.intent_classifier_require_zdr)
 

@@ -50,6 +50,7 @@ from __future__ import annotations
 
 import time
 from typing import Optional
+from retriva.config import settings
 
 from ..base import (
     ClassifierErrorCode,
@@ -110,9 +111,24 @@ class BedrockIntentClassifier:
                     ClassifierErrorCode.REGIONAL_POLICY_REJECTED,
                     "model ARN region does not match the configured "
                     "Bedrock source region")
-        self._client = self._build_client(region)
+        self._region = region
+        self._client = self._build_client(
+            region, float(target.timeout_seconds))
+        self._client_v3 = None
 
-    def _build_client(self, region: str):
+    def _client_for(self, schema_version: str):
+        """One client per lane (Spec 050 revision 4, L-2): the v3 lane's
+        client is bound to the v3 timeout; built lazily so a deployment
+        with v3 off never creates it."""
+        if schema_version != "3":
+            return self._client
+        if self._client_v3 is None:
+            self._client_v3 = self._build_client(
+                self._region,
+                float(settings.intent_classifier_plane_v3_timeout_seconds))
+        return self._client_v3
+
+    def _build_client(self, region: str, timeout_seconds: float):
         """Build the region-bound Bedrock runtime client using the
         standard AWS credential chain (boto3 imported lazily so
         openrouter-only deployments never require boto3; no static AWS
@@ -124,7 +140,18 @@ class BedrockIntentClassifier:
                 ClassifierErrorCode.INVALID_REQUEST,
                 "boto3 is required for the Bedrock classifier adapter"
             ) from exc
-        return boto3.client("bedrock-runtime", region_name=region)
+        from botocore.config import Config  # noqa: PLC0415 — lazy
+
+        # Spec 050 revision 4 (L-2): explicit connect/read timeouts and a
+        # single botocore attempt, so the adapter's own loop owns retries
+        # and botocore's defaults (60 s per attempt, up to 5 legacy
+        # attempts) never apply.
+        config = Config(
+            connect_timeout=timeout_seconds,
+            read_timeout=timeout_seconds,
+            retries={"mode": "standard", "total_max_attempts": 1})
+        return boto3.client("bedrock-runtime", region_name=region,
+                            config=config)
 
     # -- invocation -------------------------------------------------------
 
@@ -157,6 +184,7 @@ class BedrockIntentClassifier:
         _timeout_seconds, max_retries = attempt_limits(self.target, request)
         attempts = 1 + max(0, int(max_retries))
         last_error: Optional[IntentClassifierError] = None
+        client = self._client_for(schema_version)
         for attempt in range(1, attempts + 1):
             if cancelled is not None and getattr(
                     cancelled, "is_set", lambda: False)():
@@ -164,8 +192,8 @@ class BedrockIntentClassifier:
                     ClassifierErrorCode.CANCELLED,
                     "classification cancelled before attempt")
             try:
-                response = self._client.converse(**kwargs)
-            except self._client.exceptions.ModelStreamErrorException:
+                response = client.converse(**kwargs)
+            except client.exceptions.ModelStreamErrorException:
                 last_error = IntentClassifierError(
                     ClassifierErrorCode.PROVIDER_REJECTED,
                     "classification provider rejected the request")

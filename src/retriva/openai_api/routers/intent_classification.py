@@ -58,6 +58,7 @@ route.
 from __future__ import annotations
 
 import asyncio
+import concurrent.futures
 import hashlib
 import hmac
 import threading
@@ -209,6 +210,34 @@ _rate_lock = threading.Lock()
 _concurrency_semaphore: Optional[threading.Semaphore] = None
 _concurrency_lock = threading.Lock()
 _v3_semaphore: Optional[threading.Semaphore] = None
+_v3_executor: Optional[concurrent.futures.ThreadPoolExecutor] = None
+
+
+def _v3_pool() -> concurrent.futures.ThreadPoolExecutor:
+    """The v3 lane's own worker pool (Spec 050 revision 4, L-1).
+
+    v3 provider calls never run on the event loop's shared default
+    executor, so a v3 call that outlives its budget cannot occupy a
+    worker the v2 router or the Phase D classifier needs.  Its size
+    equals the lane's concurrency limit, and the lane slot is held until
+    the thread ends, so the pool never queues.
+    """
+    global _v3_executor
+    with _concurrency_lock:
+        if _v3_executor is None:
+            _v3_executor = concurrent.futures.ThreadPoolExecutor(
+                max_workers=max(1, int(
+                    settings.intent_classifier_plane_v3_max_concurrent_requests)),
+                thread_name_prefix="intent-v3")
+        return _v3_executor
+
+
+def _log_v3_failure(correlation_id: str, code, started: float) -> None:
+    """Content-free v3 failure line (L-13): code and latency only."""
+    get_logger(__name__).info(
+        f"[{correlation_id}] intent_classification v3_failed "
+        f"code={getattr(code, 'value', code)} "
+        f"latency={time.monotonic() - started:.2f}s prompt=semantic/v3")
 
 
 def _semaphore() -> threading.Semaphore:
@@ -310,6 +339,9 @@ async def classify_intent(request: Request):
         return _typed_error(
             ClassifierErrorCode.CONCURRENCY_REJECTED,
             "classification concurrency limit reached", correlation_id)
+    # L-1: on the v3 lane the slot is released when the provider thread
+    # ends (a done-callback), not when the endpoint answers.
+    release_on_thread = False
     try:
         # --- Limits: request size --------------------------------------
         body = await request.body()
@@ -336,6 +368,14 @@ async def classify_intent(request: Request):
                           if isinstance(payload, dict) else None)
         # Spec 050 §6.4: the body must match the lane, so neither lane
         # can be used to escape the other's limits.
+        if (schema_version == "3"
+                and not settings.intent_classifier_plane_v3_enabled):
+            # L-4: with the flag off a v3 body is always the typed
+            # refusal, with or without the lane header.
+            return _typed_error(
+                ClassifierErrorCode.UNSUPPORTED_PROMPT_VERSION,
+                "unsupported classification prompt version",
+                correlation_id)
         if v3_lane != (schema_version == "3"):
             return _typed_error(
                 ClassifierErrorCode.INVALID_REQUEST,
@@ -350,6 +390,8 @@ async def classify_intent(request: Request):
             try:
                 SemanticV3Catalog.model_validate(payload.get("catalog"))
             except Exception:  # noqa: BLE001 — sanitized
+                _log_v3_failure(correlation_id,
+                                ClassifierErrorCode.INVALID_CATALOG, started)
                 return _typed_error(
                     ClassifierErrorCode.INVALID_CATALOG,
                     "classification catalog rejected", correlation_id)
@@ -403,6 +445,13 @@ async def classify_intent(request: Request):
         cancelled = threading.Event()
 
         async def _run():
+            nonlocal release_on_thread
+            if schema_version == "3":
+                future = _v3_pool().submit(
+                    classifier.classify, classifier_request, cancelled)
+                release_on_thread = True
+                future.add_done_callback(lambda _f: semaphore.release())
+                return await asyncio.wrap_future(future)
             return await asyncio.to_thread(
                 classifier.classify, classifier_request, cancelled)
 
@@ -420,6 +469,11 @@ async def classify_intent(request: Request):
                 _run(),
                 timeout=budget_timeout * (1 + budget_retries) + 2.0)
         except asyncio.TimeoutError:
+            if schema_version == "3":
+                # L-1: stop further provider attempts of the v3 thread.
+                cancelled.set()
+                _log_v3_failure(correlation_id, ClassifierErrorCode.TIMEOUT,
+                                started)
             return _typed_error(
                 ClassifierErrorCode.TIMEOUT,
                 "classification timed out", correlation_id)
@@ -427,8 +481,13 @@ async def classify_intent(request: Request):
             cancelled.set()
             raise
         except IntentClassifierError as exc:
+            if schema_version == "3":
+                _log_v3_failure(correlation_id, exc.code, started)
             return _typed_error(exc.code, exc.message, correlation_id)
         except Exception:  # noqa: BLE001 — sanitized
+            if schema_version == "3":
+                _log_v3_failure(correlation_id,
+                                ClassifierErrorCode.INTERNAL_ERROR, started)
             return _typed_error(
                 ClassifierErrorCode.INTERNAL_ERROR,
                 "classification failed", correlation_id)
@@ -457,6 +516,8 @@ async def classify_intent(request: Request):
                 record = validate_classification_payload(
                     classification.model_dump())
         except IntentClassifierError as exc:
+            if schema_version == "3":
+                _log_v3_failure(correlation_id, exc.code, started)
             return _typed_error(exc.code, exc.message, correlation_id)
 
         if schema_version == "3":
@@ -475,4 +536,5 @@ async def classify_intent(request: Request):
         return JSONResponse(content=record.model_dump())
 
     finally:
-        semaphore.release()
+        if not release_on_thread:
+            semaphore.release()

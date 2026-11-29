@@ -291,13 +291,13 @@ class SemanticV3ToolInput(BaseModel):
 class SemanticV3FamilyCard(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     family: str
-    tools: list[SemanticV3ToolInput] = Field(default_factory=list,
-                                             max_length=80)
+    # Revision 4 (L-12): a family has at least one routable card (§7.3).
+    tools: list[SemanticV3ToolInput] = Field(min_length=1, max_length=80)
 
     @field_validator("family")
     @classmethod
     def _family_name(cls, value: str) -> str:
-        if not FAMILY_NAME_RE.match(value):
+        if not FAMILY_NAME_RE.fullmatch(value):
             raise ValueError("malformed family name")
         return value
 
@@ -358,8 +358,17 @@ class SemanticV3Hints(BaseModel):
     @classmethod
     def _previous_families(cls, value):
         for name in value or ():
-            if not FAMILY_NAME_RE.match(name):
+            if not FAMILY_NAME_RE.fullmatch(name):
                 raise ValueError("malformed previous family")
+        if value is not None and list(value) != sorted(set(value)):
+            raise ValueError("previous_families must be sorted and unique")
+        return value
+
+    @field_validator("previous_planes")
+    @classmethod
+    def _previous_planes(cls, value):
+        if value is not None and list(value) != sorted(set(value)):
+            raise ValueError("previous_planes must be sorted and unique")
         return value
 
 
@@ -392,15 +401,15 @@ class SemanticRouteDecisionV3(BaseModel):
     schema_version: Literal["3"]
     prompt_version: Literal["3"]
     planes: list[Plane] = Field(max_length=2)
-    families: list[str] = Field(default_factory=list, max_length=3)
+    # Revision 4 (L-12): every field is required; nothing is defaulted.
+    families: list[str] = Field(max_length=3)
     confidence: float
     write_requested: bool
     attachment_referenced: bool
     clarify: bool
-    clarify_reason: Optional[ClarifyReason] = None
+    clarify_reason: Optional[ClarifyReason]
     language: Literal["en", "it"]
-    reason_codes: list[V3ReasonCode] = Field(default_factory=list,
-                                             max_length=8)
+    reason_codes: list[V3ReasonCode] = Field(max_length=8)
 
     @field_validator("confidence")
     @classmethod
@@ -420,7 +429,7 @@ class SemanticRouteDecisionV3(BaseModel):
         if not _sorted_unique(self.families):
             raise ValueError("families must be sorted and unique")
         for name in self.families:
-            if not FAMILY_NAME_RE.match(name):
+            if not FAMILY_NAME_RE.fullmatch(name):
                 raise ValueError("malformed family")
         if not self.planes and not self.clarify:
             raise ValueError("empty planes requires clarify=true")
