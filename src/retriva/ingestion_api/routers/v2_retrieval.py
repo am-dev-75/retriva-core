@@ -22,6 +22,7 @@ from retriva.ingestion_api.deps import require_kbs_exist
 from retriva.registry import CapabilityRegistry
 from retriva.logger import get_logger
 from retriva.profiler import Profiler
+import hashlib
 import time
 import retriva.qa.retriever        # noqa: F401 — registers DefaultRetriever
 import retriva.qa.reranker         # noqa: F401 — registers DefaultReranker
@@ -40,10 +41,13 @@ async def search_documents(request: RetrievalRequest):
     start_time = time.time()
     
     # Observability: Log request receipt
+    # Spec 050 D-27 (Constitution §33): the query text never reaches the
+    # logs; only its length and a 12-character SHA-256 prefix do.
     logger.info(
         f"metadata_filter_mode_received: {request.metadata_filter_mode}, "
         f"filters_count={len(request.metadata_filters)}, "
-        f"query='{request.query[:50]}...'"
+        f"query_len={len(request.query)}, "
+        f"query_sha12={hashlib.sha256(request.query.encode('utf-8')).hexdigest()[:12]}"
     )
     
     try:
