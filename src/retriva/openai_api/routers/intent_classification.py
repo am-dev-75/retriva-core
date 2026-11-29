@@ -82,13 +82,22 @@ from retriva.intent_classification.prompt import (
 )
 from retriva.intent_classification.semantic import (
     SemanticClassifierRequest,
+    SemanticV3Catalog,
+    SemanticV3Request,
     validate_semantic_payload,
+    validate_semantic_v3_payload,
 )
 
 router = APIRouter(tags=["intent-classification"])
 
 #: Accepted purpose marker (architecture §6c; no-recursion control).
 PURPOSE_MARKER = "intent-classification"
+
+#: Spec 050 §6.4: the closed lane header.  ``plane-v3`` selects the v3
+#: concurrency and rate lane before the limits; absent selects today's
+#: lane.  Any other value is rejected.
+LANE_HEADER = "X-Retriva-Classification-Lane"
+LANE_PLANE_V3 = "plane-v3"
 
 _ERROR_STATUS = {
     ClassifierErrorCode.INVALID_REQUEST: 400,
@@ -104,6 +113,7 @@ _ERROR_STATUS = {
     ClassifierErrorCode.CANCELLED: 499,
     ClassifierErrorCode.CLASSIFIER_DISABLED: 503,
     ClassifierErrorCode.REGIONAL_POLICY_REJECTED: 503,
+    ClassifierErrorCode.INVALID_CATALOG: 400,
 }
 
 
@@ -153,6 +163,8 @@ _SAFE_MESSAGES = {
         "the intent classifier is not enabled",
     ClassifierErrorCode.INTERNAL_ERROR:
         "classification failed",
+    ClassifierErrorCode.INVALID_CATALOG:
+        "classification catalog rejected",
 }
 
 
@@ -196,6 +208,7 @@ _rate_lock = threading.Lock()
 
 _concurrency_semaphore: Optional[threading.Semaphore] = None
 _concurrency_lock = threading.Lock()
+_v3_semaphore: Optional[threading.Semaphore] = None
 
 
 def _semaphore() -> threading.Semaphore:
@@ -214,6 +227,28 @@ def _bucket_for(caller_key: str) -> _TokenBucket:
             bucket = _TokenBucket(
                 settings.intent_classifier_rate_limit_per_minute)
             _rate_buckets[caller_key] = bucket
+        return bucket
+
+
+def _semaphore_v3() -> threading.Semaphore:
+    """The v3 lane's own semaphore (Spec 050 §6.4)."""
+    global _v3_semaphore
+    with _concurrency_lock:
+        if _v3_semaphore is None:
+            _v3_semaphore = threading.Semaphore(max(1, int(
+                settings.intent_classifier_plane_v3_max_concurrent_requests)))
+        return _v3_semaphore
+
+
+def _bucket_for_v3(caller_key: str) -> _TokenBucket:
+    """The v3 lane's own bucket, keyed by (caller_key, "plane-v3")."""
+    key = (caller_key, LANE_PLANE_V3)
+    with _rate_lock:
+        bucket = _rate_buckets.get(key)
+        if bucket is None:
+            bucket = _TokenBucket(
+                settings.intent_classifier_plane_v3_rate_limit_per_minute)
+            _rate_buckets[key] = bucket
         return bucket
 
 
@@ -247,16 +282,30 @@ async def classify_intent(request: Request):
             "the accepted internal purpose marker is required",
             correlation_id)
 
+    # --- Lane selection (Spec 050 §6.4): BEFORE the limits -----------
+    lane_header = request.headers.get(LANE_HEADER)
+    if lane_header is not None and lane_header != LANE_PLANE_V3:
+        return _typed_error(
+            ClassifierErrorCode.INVALID_REQUEST,
+            "unknown classification lane", correlation_id)
+    v3_lane = lane_header == LANE_PLANE_V3
+    if v3_lane and not settings.intent_classifier_plane_v3_enabled:
+        return _typed_error(
+            ClassifierErrorCode.UNSUPPORTED_PROMPT_VERSION,
+            "unsupported classification prompt version", correlation_id)
+
     # --- Limits: rate (per caller) and concurrency -------------------
     # Caller key: a non-reversible digest of the credential (in-process
     # dictionary key only — never logged, never returned).
     caller_key = "svc:" + hashlib.sha256(
         token.encode("utf-8")).hexdigest()[:16]
-    if not _bucket_for(caller_key).take():
+    bucket = _bucket_for_v3(caller_key) if v3_lane else \
+        _bucket_for(caller_key)
+    if not bucket.take():
         return _typed_error(
             ClassifierErrorCode.RATE_LIMITED,
             "classification rate limit exceeded", correlation_id)
-    semaphore = _semaphore()
+    semaphore = _semaphore_v3() if v3_lane else _semaphore()
     if not semaphore.acquire(blocking=False):
         return _typed_error(
             ClassifierErrorCode.CONCURRENCY_REJECTED,
@@ -285,7 +334,34 @@ async def classify_intent(request: Request):
             payload["message"] = payload["message"][:max_chars]
         schema_version = (payload.get("schema_version")
                           if isinstance(payload, dict) else None)
-        if schema_version == "2":
+        # Spec 050 §6.4: the body must match the lane, so neither lane
+        # can be used to escape the other's limits.
+        if v3_lane != (schema_version == "3"):
+            return _typed_error(
+                ClassifierErrorCode.INVALID_REQUEST,
+                "classification lane does not match the schema version",
+                correlation_id)
+        if schema_version == "3":
+            if payload.get("prompt_version") != "3":
+                return _typed_error(
+                    ClassifierErrorCode.UNSUPPORTED_PROMPT_VERSION,
+                    "unsupported classification prompt version",
+                    correlation_id)
+            try:
+                SemanticV3Catalog.model_validate(payload.get("catalog"))
+            except Exception:  # noqa: BLE001 — sanitized
+                return _typed_error(
+                    ClassifierErrorCode.INVALID_CATALOG,
+                    "classification catalog rejected", correlation_id)
+            try:
+                classifier_request = SemanticV3Request.model_validate(
+                    payload)
+            except Exception:  # noqa: BLE001 — sanitized
+                return _typed_error(
+                    ClassifierErrorCode.INVALID_REQUEST,
+                    "classification request failed strict validation",
+                    correlation_id)
+        elif schema_version == "2":
             if payload.get("prompt_version") != "2":
                 return _typed_error(
                     ClassifierErrorCode.UNSUPPORTED_PROMPT_VERSION,
@@ -330,12 +406,19 @@ async def classify_intent(request: Request):
             return await asyncio.to_thread(
                 classifier.classify, classifier_request, cancelled)
 
+        if schema_version == "3":
+            budget_timeout = float(
+                settings.intent_classifier_plane_v3_timeout_seconds)
+            budget_retries = max(0, int(
+                settings.intent_classifier_plane_v3_max_retries))
+        else:
+            budget_timeout = float(settings.intent_classifier_timeout_seconds)
+            budget_retries = max(0, int(
+                settings.intent_classifier_max_retries))
         try:
             classification = await asyncio.wait_for(
                 _run(),
-                timeout=float(settings.intent_classifier_timeout_seconds)
-                * (1 + max(0, int(settings.intent_classifier_max_retries)))
-                + 2.0)
+                timeout=budget_timeout * (1 + budget_retries) + 2.0)
         except asyncio.TimeoutError:
             return _typed_error(
                 ClassifierErrorCode.TIMEOUT,
@@ -352,7 +435,22 @@ async def classify_intent(request: Request):
 
         # --- Strict response validation (defense in depth) --------------
         try:
-            if schema_version == "2":
+            if schema_version == "3":
+                try:
+                    record = validate_semantic_v3_payload(
+                        classification.model_dump(),
+                        allowed_families=(
+                            classifier_request.catalog.family_names()),
+                        attachment_present=(
+                            classifier_request.hints.attachment_present))
+                except IntentClassifierError:
+                    raise
+                except Exception as exc:  # noqa: BLE001 — sanitized
+                    raise IntentClassifierError(
+                        ClassifierErrorCode.INVALID_RESPONSE,
+                        "classification response failed strict "
+                        "validation") from exc
+            elif schema_version == "2":
                 record = validate_semantic_payload(
                     classification.model_dump())
             else:
@@ -361,6 +459,14 @@ async def classify_intent(request: Request):
         except IntentClassifierError as exc:
             return _typed_error(exc.code, exc.message, correlation_id)
 
+        if schema_version == "3":
+            # Content-free: latency, configured model id and prompt only.
+            get_logger(__name__).info(
+                f"[{correlation_id}] intent_classification ok "
+                f"latency={time.monotonic() - started:.2f}s "
+                f"model={settings.intent_classifier_model} "
+                f"prompt=semantic/v3")
+            return JSONResponse(content=record.model_dump())
         get_logger(__name__).info(
             f"[{correlation_id}] intent_classification ok "
             f"latency={time.monotonic() - started:.2f}s "

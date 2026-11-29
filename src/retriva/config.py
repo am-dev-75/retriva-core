@@ -215,6 +215,17 @@ class Settings(BaseSettings):
     intent_classifier_bedrock_inference_geography: str = "eu"
     # Rate limit (per-caller token bucket, deployment-global).
     intent_classifier_rate_limit_per_minute: int = 120
+    # Spec 050 §6.4 / D-21: the router contract v3 (set-valued planes).
+    # Off by default: a v3 request answers the typed
+    # UNSUPPORTED_PROMPT_VERSION.  v3 has its own timeout budget (v2 and
+    # the Phase D classifier keep the settings above unchanged) and its
+    # own concurrency and rate lane, selected by the
+    # X-Retriva-Classification-Lane: plane-v3 header before the limits.
+    intent_classifier_plane_v3_enabled: bool = False
+    intent_classifier_plane_v3_timeout_seconds: float = 8.0
+    intent_classifier_plane_v3_max_retries: int = 0
+    intent_classifier_plane_v3_max_concurrent_requests: int = 4
+    intent_classifier_plane_v3_rate_limit_per_minute: int = 60
 
     # Hybrid retrieval selection
     enable_hybrid_retrieval_selection: bool = True

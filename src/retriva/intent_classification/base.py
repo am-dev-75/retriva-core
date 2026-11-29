@@ -136,6 +136,8 @@ class ClassifierErrorCode(str, enum.Enum):
     REGIONAL_POLICY_REJECTED = "regional_policy_rejected"
     CLASSIFIER_DISABLED = "classifier_disabled"
     INTERNAL_ERROR = "internal_error"
+    # Spec 050 D-6: a v3 request whose catalog is malformed.
+    INVALID_CATALOG = "invalid_catalog"
 
 
 #: Error categories that are never retried (Spec 001 Phase D).

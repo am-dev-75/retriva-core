@@ -64,8 +64,11 @@ from ..base import (
 from ..prompt import classification_system_prompt
 from ..semantic import (
     SemanticClassifierRequest,
+    attempt_limits,
     semantic_system_prompt,
+    semantic_v3_system_prompt,
     validate_semantic_payload,
+    validate_semantic_v3_shape,
 )
 
 
@@ -134,6 +137,8 @@ class BedrockIntentClassifier:
         schema_version = getattr(request, "schema_version", "1")
         if schema_version == "2":
             system_prompt = semantic_system_prompt(request)
+        elif schema_version == "3":
+            system_prompt = semantic_v3_system_prompt(request)
         else:
             system_prompt = classification_system_prompt(request.message)
         kwargs = {
@@ -149,7 +154,8 @@ class BedrockIntentClassifier:
             "inferenceConfig": {"temperature": 0,
                                  "maxTokens": 512},
         }
-        attempts = 1 + max(0, int(self.target.max_retries))
+        _timeout_seconds, max_retries = attempt_limits(self.target, request)
+        attempts = 1 + max(0, int(max_retries))
         last_error: Optional[IntentClassifierError] = None
         for attempt in range(1, attempts + 1):
             if cancelled is not None and getattr(
@@ -235,4 +241,12 @@ class BedrockIntentClassifier:
                 from exc
         if schema_version == "2":
             return validate_semantic_payload(payload)
+        if schema_version == "3":
+            try:
+                return validate_semantic_v3_shape(payload)
+            except Exception as exc:  # noqa: BLE001 — sanitized
+                raise IntentClassifierError(
+                    ClassifierErrorCode.INVALID_RESPONSE,
+                    "classification response failed strict validation") \
+                    from exc
         return validate_classification_payload(payload)

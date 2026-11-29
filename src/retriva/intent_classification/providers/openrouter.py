@@ -63,8 +63,12 @@ from ..semantic import (
     SC2_JSON_SCHEMA,
     SemanticClassifierRequest,
     SemanticRouteDecision,
+    attempt_limits,
+    sc3_json_schema,
     semantic_system_prompt,
+    semantic_v3_system_prompt,
     validate_semantic_payload,
+    validate_semantic_v3_shape,
 )
 
 
@@ -107,6 +111,10 @@ class OpenRouterIntentClassifier:
             system_prompt = semantic_system_prompt(request)
             json_schema = SC2_JSON_SCHEMA
             schema_name = "retriva_semantic_routing"
+        elif schema_version == "3":
+            system_prompt = semantic_v3_system_prompt(request)
+            json_schema = sc3_json_schema(request.catalog.family_names())
+            schema_name = "retriva_plane_routing"
         else:
             system_prompt = classification_system_prompt(request.message)
             json_schema = _C2_JSON_SCHEMA
@@ -179,9 +187,10 @@ class OpenRouterIntentClassifier:
         url = f"{self.target.base_url.rstrip('/')}/chat/completions"
         payload = self._build_payload(request)
         headers = self._headers()
-        attempts = 1 + max(0, int(self.target.max_retries))
+        timeout_seconds, max_retries = attempt_limits(self.target, request)
+        attempts = 1 + max(0, int(max_retries))
         last_error: Optional[IntentClassifierError] = None
-        with httpx.Client(timeout=float(self.target.timeout_seconds)) \
+        with httpx.Client(timeout=float(timeout_seconds)) \
                 as client:
             for attempt in range(1, attempts + 1):
                 if cancelled is not None and getattr(
@@ -293,6 +302,14 @@ class OpenRouterIntentClassifier:
                 from exc
         if schema_version == "2":
             return validate_semantic_payload(payload)
+        if schema_version == "3":
+            try:
+                return validate_semantic_v3_shape(payload)
+            except Exception as exc:  # noqa: BLE001 — sanitized
+                raise IntentClassifierError(
+                    ClassifierErrorCode.INVALID_RESPONSE,
+                    "classification response failed strict validation") \
+                    from exc
         return validate_classification_payload(payload)
 
 
