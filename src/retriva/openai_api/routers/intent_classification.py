@@ -345,7 +345,10 @@ async def classify_intent(request: Request):
     try:
         # --- Limits: request size --------------------------------------
         body = await request.body()
-        if len(body) > int(settings.intent_classifier_max_request_bytes):
+        byte_limit = int(
+            settings.intent_classifier_plane_v3_max_request_bytes if v3_lane
+            else settings.intent_classifier_max_request_bytes)
+        if len(body) > byte_limit:
             return _typed_error(
                 ClassifierErrorCode.REQUEST_TOO_LARGE,
                 "classification request exceeded the size limit",

@@ -436,7 +436,8 @@ def validate_classifier_settings(settings) -> None:
                 ClassifierErrorCode.INVALID_REQUEST,
                 "INTENT_CLASSIFIER_PLANE_V3_MAX_RETRIES must be within 0..2")
         for name in ("intent_classifier_plane_v3_max_concurrent_requests",
-                     "intent_classifier_plane_v3_rate_limit_per_minute"):
+                     "intent_classifier_plane_v3_rate_limit_per_minute",
+                     "intent_classifier_plane_v3_max_request_bytes"):
             if int(getattr(settings, name)) <= 0:
                 raise IntentClassifierError(
                     ClassifierErrorCode.INVALID_REQUEST,

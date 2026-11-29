@@ -226,6 +226,9 @@ class Settings(BaseSettings):
     intent_classifier_plane_v3_max_retries: int = 0
     intent_classifier_plane_v3_max_concurrent_requests: int = 4
     intent_classifier_plane_v3_rate_limit_per_minute: int = 60
+    # Spec 050 revision 4 (L-5): the v3 body carries the catalog and KB
+    # cards, so its lane has its own byte limit.
+    intent_classifier_plane_v3_max_request_bytes: int = 65536
 
     # Hybrid retrieval selection
     enable_hybrid_retrieval_selection: bool = True
