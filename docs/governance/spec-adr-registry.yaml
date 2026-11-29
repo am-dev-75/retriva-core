@@ -840,9 +840,14 @@ specifications:
       typed plane preference
     repository: retriva-gateway
     path: specs/050-capability-grounded-multi-plane-routing
-    status: proposed
+    status: accepted
     allocated: "2026-11-28"
     notes: >-
+      owner-accepted 2026-11-29 (revision 3) at the proposed defaults of
+      every open point (OP-1 to OP-29; OP-1, OP-18 and OP-25 are deferred
+      owner actions); implementation authorized through the gates;
+      Phases 4-5 owner-reserved; disposes Spec 040 addendum 2026-11-11
+      as accepted with its admission amended by U-3 (OP-13).
       allocated in the single project-wide specification sequence per
       Constitution v1.2 §43 before first presentation as PROPOSED;
       verified next free number after Spec 049 (allocated by commit
@@ -1608,9 +1613,10 @@ adrs:
       tool, and a typed plane preference
     repository: retriva-gateway
     path: docs/adr/adr-049-safety-only-regex-and-set-valued-plane-routing.md
-    status: proposed
+    status: accepted
     allocated: "2026-11-28"
     notes: >-
+      owner-accepted 2026-11-29 with Spec 050 revision 3.
       allocated in the single project-wide ADR sequence per Constitution
       v1.2 §43 before first presentation as PROPOSED; verified next free
       number after ADR 048 (allocated by commit 8815e97) by registry and
