@@ -798,6 +798,10 @@ specifications:
     status: accepted
     allocated: "2026-11-28"
     notes: >-
+      revision 3 on 2026-11-29 (owner-directed, OD-5): P7 fuzzy
+      matching on distinctive names with a leading-token gate and
+      GENERIC_NAME_TOKENS_V2, fixing Phase 4 finding F-P4-1
+      (PRESENCE_RULE_VERSION presence-v2); ADR-048 unchanged.
       owner-accepted 2026-11-28 at the proposed defaults of every open
       point (OP-1 to OP-17); implementation authorized through the
       gates; Phase 4 owner walkthrough reserved.
