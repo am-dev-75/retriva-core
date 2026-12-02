@@ -59,22 +59,47 @@ their gates; Phase 5 is owner-reserved.
 
 ## Phase 2: Editions and the operator command
 
-- [ ] 2.1 `src/retriva/product_guide/edition.py`: front-matter schema,
+- [x] 2.1 `src/retriva/product_guide/edition.py`: front-matter schema,
       language twins, flag check, denylist, stubs, deterministic digest.
-- [ ] 2.2 `src/retriva/product_guide/__main__.py`: `validate`, `plan`,
+- [x] 2.2 `src/retriva/product_guide/__main__.py`: `validate`, `plan`,
       `apply`, `status`, `remove`; `--operator` required.
-- [ ] 2.3 `apply`: create, compare digest, ingest via the durable job
+- [x] 2.3 `apply`: create, compare digest, ingest via the durable job
       pipeline with `retriva-guide://<lang>/<page-id>`, delete removed
       pages, write the commit marker last.
-- [ ] 2.4 Evidence records in the durable operations store; no content.
-- [ ] 2.5 Collection enumeration for `--all-known` (OP-2).
-- [ ] 2.6 Tests: idempotent rerun, resume after injected failure,
+- [x] 2.4 Evidence records in the durable operations store; no content.
+- [x] 2.5 Collection enumeration for `--all-known` (OP-2).
+- [x] 2.6 Tests: idempotent rerun, resume after injected failure,
       `blocked`, deletion, evidence without content, digest determinism.
-- [ ] 2.7 `retriva-user-guide`: the `{it,en}/` skeleton, the page
+- [x] 2.7 `retriva-user-guide`: the `{it,en}/` skeleton, the page
       template and the authoring rules (OP-1 changed 2026-12-02).
       Deployment repo: the runbook (release step, onboarding step,
       rollback).
-- [ ] 2.8 Gate 2 evidence.
+- [x] 2.8 Gate 2 evidence.
+
+### Gate 2 evidence (2026-12-02): PASSED
+
+| Item | Repository | Commit |
+|---|---|---|
+| OP-1 changed to `retriva-user-guide` | retriva-core | `e7ee0764cf3b58f5416ae45437d34cbc3f9f459d` |
+| Edition builder, provisioning, adapters, command, `logical_ref` (2.1-2.6) | retriva-core | `d3c00a7fa079f8705cfa028cb37ea1ced2b98261` |
+| §9 and §11 implementation details | retriva-core | `d76fe06cfecd6e3dc069c8c80f7605426342c9d1` |
+| Guide repository skeleton (2.7) | retriva-user-guide | `ccb075377d664492c317423964ff8cddceb88a14` |
+| Operator runbook (2.7) | retriva-local-containerized-deployment | `e08b739fc22931ec4e348164a8081ceaee58434e` |
+
+- `tests/test_product_guide.py`: 27 passed. They cover acceptance B
+  (determinism, validation, stubs, Sources stripping) and C (idempotent
+  rerun, resume after an injected failure, `blocked`, deletion of a
+  removed page, content-free evidence, the required operator,
+  `plan`, `status`, `remove`). Also covered: the command line, the real
+  registry adapters (the same reserved id in several collections) and
+  `logical_ref` reaching the knowledge pipeline.
+- The page template validates as a two-language edition.
+- **Core suite:** 1293 passed, 1 skipped, 23 failed, 13 errors. There is
+  no new failure or error against the clean HEAD baseline.
+- **Not yet exercised:** a real ingestion through the worker and the
+  vector store (Qdrant, PostgreSQL and the worker are not available in
+  this environment). The first live run is the Phase 5 rollout,
+  preceded by `plan`.
 
 ## Phase 3: Gateway and WebUI
 
