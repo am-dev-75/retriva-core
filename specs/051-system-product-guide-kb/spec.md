@@ -12,8 +12,9 @@ Repositories:
 - `retriva-core` (primary): the system-KB identity, its read-only
   enforcement on every HTTP mutation path, and the operator's
   provisioning command;
-- `retriva-local-containerized-deployment`: the guide's source and its
-  release editions, the operator runbook;
+- `retriva-user-guide` (owner decision 2026-12-02, OP-1): the guide's
+  source pages, tagged per release;
+- `retriva-local-containerized-deployment`: the operator runbook;
 - `retriva-gateway`: system-KB presence and read-only flags in the KB
   list; omission of a missing system KB from Spec 050's effective
   selection;
@@ -124,8 +125,10 @@ it.
 
 ### 5.1 Source format
 - One Markdown page per topic, in Italian and English, under
-  `retriva-local-containerized-deployment/product-guide/<lang>/<page-id>.md`
-  (OP-1). The source is versioned with the release that it describes.
+  `retriva-user-guide/<lang>/<page-id>.md` (OP-1, owner decision
+  2026-12-02: a dedicated repository). The repository is tagged with the
+  platform release it describes (for example `1.10.0`); the tag is the
+  edition's `guide_version`.
 - Each page starts with closed front matter:
 
   ```yaml
@@ -340,11 +343,12 @@ subcommand requires `--operator <name>`, writes a durable evidence record
 ## 14. Open points for the owner
 
 Owner decision (2026-12-02): all OP-1 to OP-6 accepted at the proposed
-default.
+default. **OP-1 changed by the owner on 2026-12-02**: the guide lives in
+the dedicated repository `retriva-user-guide`.
 
 | # | Question | Proposed default |
 |---|---|---|
-| OP-1 | Where does the guide source live? | `retriva-local-containerized-deployment/product-guide/`, versioned with the release tag |
+| OP-1 | Where does the guide source live? | ~~`retriva-local-containerized-deployment/product-guide/`~~ **Owner decision 2026-12-02: the dedicated repository `retriva-user-guide`**, tagged per platform release |
 | OP-2 | Which collections does `--all-known` cover, and how are new tenants covered? | Every collection known to Core's KB registry or vector store; the onboarding runbook runs `apply --collection` for a new tenant |
 | OP-3 | Who writes the pages? | Claude drafts them from accepted specs and code as `PROPOSED`; the owner validates each page before it enters an edition |
 | OP-4 | A documented feature that is disabled on the deployment: a stub page, or omit the page? | A stub that says the feature is not enabled here |

@@ -5,8 +5,8 @@ Status: **ACCEPTED** (2026-12-02). Companion to `spec.md`.
 ## Components
 
 ```text
-release tag (deployment repo)
-  product-guide/<lang>/<page-id>.md  --validated pages--+
+retriva-user-guide, tag = platform release
+  <lang>/<page-id>.md                --validated pages--+
 deployment feature settings ----------------------------+
                                                         v
                         Core: python -m retriva.product_guide
@@ -46,7 +46,7 @@ tenant request -> gateway (collection C, principal)
 
 | Item | Store | Owner |
 |---|---|---|
-| Guide source | deployment repo, per release tag | owner / operator |
+| Guide source | `retriva-user-guide`, tagged per platform release | owner / operator |
 | System KB record | Core KB registry, one row per collection | operator command |
 | Guide documents and chunks | Core document store and vector store, per collection | operator command |
 | Evidence records | Core's durable operations store (as Spec 031) | operator command |

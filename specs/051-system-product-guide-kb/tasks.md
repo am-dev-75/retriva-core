@@ -70,8 +70,10 @@ their gates; Phase 5 is owner-reserved.
 - [ ] 2.5 Collection enumeration for `--all-known` (OP-2).
 - [ ] 2.6 Tests: idempotent rerun, resume after injected failure,
       `blocked`, deletion, evidence without content, digest determinism.
-- [ ] 2.7 Deployment repo: `product-guide/{it,en}/` skeleton, the
-      runbook (release step, onboarding step, rollback).
+- [ ] 2.7 `retriva-user-guide`: the `{it,en}/` skeleton, the page
+      template and the authoring rules (OP-1 changed 2026-12-02).
+      Deployment repo: the runbook (release step, onboarding step,
+      rollback).
 - [ ] 2.8 Gate 2 evidence.
 
 ## Phase 3: Gateway and WebUI
