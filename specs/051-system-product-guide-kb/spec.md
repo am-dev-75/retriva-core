@@ -210,11 +210,32 @@ Core is the authority; the gateway check (§10) is defense in depth.
   - `PATCH` and `DELETE /api/v2/kbs/{kb_id}`;
   - document ingest, MediaWiki export ingest and upload into it;
   - `DELETE /api/v2/documents/{doc_id}` for a document of it;
-  - any batch or job submission whose target KB is it.
+  - any batch or job submission whose target KB is it;
+  - `POST /api/v2/jobs/{job_id}/cancel` for a job whose target KB is it,
+    so a tenant cannot cancel the operator's ingestion (Phase 1 finding);
+  - `DELETE /api/v2/documents/metadata/filter` when the filter names it;
+    any other filter is applied with a `must_not` exclusion, so a bulk
+    delete never removes its chunks (Phase 1 finding).
+- **Every KB id a request names counts, not only `kb_id`.** A chunk's KB
+  membership is stored in `user_metadata.kb_ids` (and the legacy
+  `user_metadata.kb_id` and the top-level `kb_ids`), and
+  `user_metadata` is client-supplied on ingestion. A tenant upload
+  tagged with the system KB id would otherwise be served as product-guide
+  content with `PRODUCT_GUIDE` citations. The guard therefore refuses a
+  request whose `kb_id` **or** `user_metadata` names a protected KB
+  (Phase 1 finding).
+- The reserved id is protected even before the operator has provisioned
+  it in a collection.
+- The document-delete check reads the vector store to learn the
+  document's KB. If the store cannot be read, the delete fails instead of
+  proceeding (fail-closed); it no longer returns the best-effort 204 in
+  that case.
 - `POST /api/v2/kbs` refuses the reserved `kb_id` or name with HTTP 409
   `reserved_kb_identity`, and refuses any `settings` that contain
   `system` or `managed_by`.
-- `PATCH` refuses adding `system` or `managed_by` to any KB.
+- `PATCH` refuses adding a reserved settings key (`system`,
+  `managed_by`, `guide_version`, `edition_digest`) to any KB, with 422
+  `reserved_kb_settings`, and renaming any KB to the reserved name (409).
 - There is **no HTTP override**: no header, token or role makes a system
   KB writable over HTTP. Only the operator command (§9), which runs
   inside the Core container with direct access to the registry and the
@@ -222,9 +243,14 @@ Core is the authority; the gateway check (§10) is defense in depth.
   (§34, §36).
 - Reads are unchanged: list, get, document list, search and retrieval
   return the system KB like any other KB of the collection.
-- The guard is one function used by every mutation route, and a test
-  enumerates the router table so that a new mutation route without the
-  guard fails CI.
+- The guard is one module (`src/retriva/ingestion_api/system_kb.py`)
+  used by every mutation route, and a test enumerates the router table so
+  that a new mutation route without the guard fails CI. The enumeration
+  walks included routers (FastAPI 0.141 keeps them as `_IncludedRouter`
+  entries) and asserts that it sees the known guarded routes, so it
+  cannot pass vacuously. `POST /api/v2/artifacts` carries
+  `user_metadata` but renders a file and writes no KB; it is an explicit,
+  justified exception in the test.
 
 ## 9. Operator provisioning command
 

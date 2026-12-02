@@ -12,7 +12,12 @@ owner check (Constitution §39).
    - document ingest, MediaWiki ingest and upload with
      `kb_id=retriva-product-guide`;
    - `DELETE /api/v2/documents/{doc_id}` for a guide document;
-   - a job or batch submission targeting it.
+   - a job or batch submission targeting it;
+   - an ingestion into an ordinary KB whose `user_metadata.kb_ids` names
+     the system KB (poisoning attempt);
+   - cancelling a guide ingestion job;
+   - a metadata bulk delete whose filter names it. Any other metadata
+     bulk delete excludes its chunks.
 2. The same requests with any extra header, token, or a principal with
    an `admin` role, still return 403 (no override).
 3. `POST /api/v2/kbs` with the reserved id or name returns 409

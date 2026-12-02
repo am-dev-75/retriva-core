@@ -33,6 +33,26 @@ paths:
       responses:
         "403":
           $ref: "#/components/responses/SystemKbReadOnly"
+  /api/v2/documents/upload:
+    post:
+      responses:
+        "403":
+          $ref: "#/components/responses/SystemKbReadOnly"
+  /api/v2/documents/mediawiki:
+    post:
+      responses:
+        "403":
+          $ref: "#/components/responses/SystemKbReadOnly"
+  /api/v2/documents/metadata/filter:
+    delete:
+      responses:
+        "403":
+          $ref: "#/components/responses/SystemKbReadOnly"
+  /api/v2/jobs/{job_id}/cancel:
+    post:
+      responses:
+        "403":
+          $ref: "#/components/responses/SystemKbReadOnly"
   /api/v2/documents/{doc_id}:
     delete:
       responses:
@@ -59,7 +79,7 @@ components:
           properties:
             code:
               type: string
-              enum: [system_kb_read_only, reserved_kb_identity]
+              enum: [system_kb_read_only, reserved_kb_identity, reserved_kb_settings]
             message:
               type: string
     GatewayKnowledgeBaseAdditions:
