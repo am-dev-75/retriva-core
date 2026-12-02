@@ -14,24 +14,48 @@ their gates; Phase 5 is owner-reserved.
 
 ## Phase 1: Core identity and read-only enforcement
 
-- [ ] 1.1 `src/retriva/domain/kb.py`: `SYSTEM_KB_ID`, `SYSTEM_KB_NAME`,
+- [x] 1.1 `src/retriva/domain/kb.py`: `SYSTEM_KB_ID`, `SYSTEM_KB_NAME`,
       `is_system_kb(record)`; the reserved-key set
       `{"system", "managed_by", "guide_version", "edition_digest"}`.
-- [ ] 1.2 One guard `guard_system_kb_mutation(kb_id)` raising the typed
+- [x] 1.2 One guard `guard_system_kb_mutation(kb_id)` raising the typed
       403 `system_kb_read_only`, used by: KB patch and delete
       (`routers/v2_kbs.py:203, 227`); document ingest, MediaWiki ingest
       and upload (`routers/v2_documents.py:1112, 1152, 1195`); document
       delete (`:1486`, resolving the document's KB); job and batch
       submission paths that take a `kb_id`.
-- [ ] 1.3 `POST /api/v2/kbs`: 409 `reserved_kb_identity` for the reserved
+- [x] 1.3 `POST /api/v2/kbs`: 409 `reserved_kb_identity` for the reserved
       id or name; reject reserved settings keys on create and patch.
-- [ ] 1.4 Counter `system_kb_read_only_refusals_total{route}`.
-- [ ] 1.5 Tests: each refusal; reads unchanged; no header, token or
+- [x] 1.4 Counter `system_kb_read_only_refusals_total{route}`.
+- [x] 1.5 Tests: each refusal; reads unchanged; no header, token or
       role overrides; `test_every_mutation_route_is_guarded` enumerates
       the router table (methods POST, PATCH, PUT, DELETE under
       `/api/v2/kbs` and `/api/v2/documents`, and every route whose body
       model has `kb_id`).
-- [ ] 1.6 Gate 1 evidence (separate commit).
+- [x] 1.6 Gate 1 evidence (separate commit).
+
+### Gate 1 evidence (2026-12-02): PASSED
+
+| Item | Commit |
+|---|---|
+| Implementation (tasks 1.1-1.5) | `096f5f7f78ee61fdf77fff619e969ad77fd53a1e` |
+| §8 aligned with the Phase 1 findings | `69ca03f4bdc34d401ef873293f60af9da175b4ca` |
+
+- `tests/test_system_kb_read_only.py`: 25 passed. They cover every
+  acceptance A.1-A.6 item, the `user_metadata.kb_ids` poisoning attempt,
+  job cancellation and the metadata bulk-delete exclusion.
+- The router-table coverage test sees the nine guarded routes and
+  catches a removed guard marker and an unguarded probe route.
+  `POST /api/v2/artifacts` is a recorded exception: it writes no KB.
+- **Core suite:** 1266 passed, 1 skipped, 23 failed, 13 errors. There is
+  no new failure or error against the clean HEAD baseline; the remaining
+  failures need live services (Qdrant, artifact storage, ingestion).
+- **Findings beyond the accepted §8, now in the spec:**
+  - the job-cancel and metadata bulk-delete routes;
+  - client-supplied `user_metadata.kb_ids` could tag tenant content into
+    the guide;
+  - the coverage test was vacuous at first, because FastAPI 0.141 keeps
+    included routers as `_IncludedRouter` entries. It now walks them and
+    asserts the known guarded set.
 
 ## Phase 2: Editions and the operator command
 
