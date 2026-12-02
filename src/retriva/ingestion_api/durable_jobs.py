@@ -802,8 +802,14 @@ def submit_document_job(*, tenant_id: str, source_uri: str,
                         kb_id: str = "default",
                         collection_name: Optional[str] = None,
                         background_tasks=None,
+                        logical_ref: Optional[str] = None,
 ) -> SubmissionResult:
-    """Durable v2 document submission + dispatch (Spec 025 §3.4)."""
+    """Durable v2 document submission + dispatch (Spec 025 §3.4).
+
+    ``logical_ref`` (Spec 051, additive): a stable logical document
+    reference, so a new submission with changed content becomes a new
+    version of the same document (Spec 028).  Only the operator's
+    product-guide command passes it; HTTP callers never do."""
     service = jobs_service()
     payload = dict(
         source_uri=source_uri, content_type=content_type,
@@ -826,7 +832,7 @@ def submit_document_job(*, tenant_id: str, source_uri: str,
             tenant_id=tenant_id, source_uri=source_uri, kb_id=kb_id,
             collection_name=_knowledge_collection(collection_name),
             content_fingerprint=_fingerprint_source(source_uri),
-            job_id=job.id))
+            job_id=job.id, logical_ref=logical_ref))
     result = _dispatch_submitted(service, job, payload, background_tasks)
     result.knowledge = knowledge
     return result
