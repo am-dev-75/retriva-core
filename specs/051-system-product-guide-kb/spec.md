@@ -286,8 +286,27 @@ subcommand requires `--operator <name>`, writes a durable evidence record
 - `remove [--collection C ...]`: deletes the system KB and its
   documents (rollback).
 - **Collections** (OP-2): `--all-known` covers every collection that
-  Core's KB registry or its vector store knows. A new tenant's
-  collection is provisioned by the onboarding runbook with `--collection`.
+  has a KB in Core's KB registry. Phase 2 found that the vector store can
+  hold collections that are not tenants, so it is not used for
+  enumeration. A new tenant's collection is provisioned by the
+  onboarding runbook with `--collection`.
+- **Implementation details (Phase 2):**
+  - every edition subcommand takes `--edition` (a `retriva-user-guide`
+    checkout), `--version` (its release tag) and `--features` (a
+    `KEY=VALUE` file of the deployment's flags, read as booleans only);
+  - `apply` needs `--tenant` when Core resolves tenants from the gateway
+    header; with the fixed resolver it uses the configured tenant;
+  - pages are staged on the storage volume that Core and the worker
+    share (`<storage>/product-guide/editions/<edition_digest>/<lang>/<page-id>.md`)
+    and submitted with the additive `logical_ref`
+    `retriva-guide/<lang>/<page-id>` of `submit_document_job`, which maps
+    to the Spec 028 `internal:` identity;
+  - each guide chunk carries `user_metadata.guide_page`
+    (`<lang>/<page-id>`), used to find and delete removed pages;
+  - `apply` waits for the ingestion jobs (30 minutes at most) and writes
+    the commit marker only when every page succeeded;
+  - `blocked` also covers a KB holding the reserved id without
+    `settings.system` (created before Phase 1).
 - Superseded versions of guide documents are cleaned by the existing
   Spec 031 command, unchanged.
 
@@ -310,7 +329,12 @@ subcommand requires `--operator <name>`, writes a durable evidence record
 
 ## 11. Observability and audit
 
-- Every `apply` and `remove` writes one evidence record per collection:
+- Every `apply` and `remove` writes one evidence record per collection,
+  appended as one JSON line to
+  `<storage>/product-guide/evidence/evidence.jsonl` on the Core storage
+  volume (Phase 2: a file on the durable volume, not a new database
+  table; promoting it to Core's durable operations store is a later
+  change). Each record holds:
   run id, operator, subcommand, collection, previous and new
   `guide_version` and `edition_digest`, page counts (created, updated,
   deleted, unchanged), outcome. No page text, no document ids of
