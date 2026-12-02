@@ -1,6 +1,6 @@
 # Spec 051 — Acceptance
 
-Status: **PROPOSED** (2026-12-02). Every item is a test or a recorded
+Status: **ACCEPTED** (2026-12-02). Every item is a test or a recorded
 owner check (Constitution §39).
 
 ## A. Identity and read-only enforcement (Core)

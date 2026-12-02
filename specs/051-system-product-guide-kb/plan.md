@@ -1,6 +1,6 @@
 # Spec 051 — Plan
 
-Status: **PROPOSED** (2026-12-02). Phases follow Constitution §37–§40;
+Status: **ACCEPTED** (2026-12-02). Phases follow Constitution §37–§40;
 each gate needs its evidence recorded in `tasks.md` before the next
 phase starts.
 

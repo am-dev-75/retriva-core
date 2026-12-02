@@ -1,7 +1,7 @@
 # Spec 051 — Tasks
 
-Status: **PROPOSED** (2026-12-02). Nothing below is authorized until
-the pack is ACCEPTED.
+Status: **ACCEPTED** (2026-12-02). Phases 1-4 are authorized through
+their gates; Phase 5 is owner-reserved.
 
 ## Phase 0: Governance (this change)
 
@@ -9,7 +9,8 @@ the pack is ACCEPTED.
 - [x] 0.2 `spec.md`, `architecture.md`, `plan.md`, `tasks.md`,
       `acceptance.md`, `openapi.yaml`.
 - [x] 0.3 ADR-050.
-- [ ] 0.4 Owner decisions on OP-1 … OP-6; Gate 0.
+- [x] 0.4 Owner decisions on OP-1 … OP-6 (all at the proposed default,
+      2026-12-02); Gate 0 passed.
 
 ## Phase 1: Core identity and read-only enforcement
 

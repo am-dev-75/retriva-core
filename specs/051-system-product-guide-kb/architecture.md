@@ -1,6 +1,6 @@
 # Spec 051 — Architecture
 
-Status: **PROPOSED** (2026-12-02). Companion to `spec.md`.
+Status: **ACCEPTED** (2026-12-02). Companion to `spec.md`.
 
 ## Components
 

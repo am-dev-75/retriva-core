@@ -1,8 +1,10 @@
 # Spec 051 — Operator-Managed Product-Guide Knowledge Base
 
 Spec pack: `051-system-product-guide-kb`
-Status: **PROPOSED** (2026-12-02). Owner acceptance reserved;
-implementation **NOT AUTHORIZED**.
+Status: **ACCEPTED** by the owner on 2026-12-02, with every open point
+in §14 (OP-1 to OP-6) at its proposed default. Implementation is
+authorized through the gates in `plan.md`; Phase 5 (rollout on
+`cust_0007`) remains owner-reserved.
 Number: 051 (project-wide specification sequence; allocated 2026-12-02
 in `retriva-core/docs/governance/spec-adr-registry.yaml` before first
 presentation, Constitution §43)
@@ -310,6 +312,9 @@ subcommand requires `--operator <name>`, writes a durable evidence record
 - See `acceptance.md` for the full list.
 
 ## 14. Open points for the owner
+
+Owner decision (2026-12-02): all OP-1 to OP-6 accepted at the proposed
+default.
 
 | # | Question | Proposed default |
 |---|---|---|

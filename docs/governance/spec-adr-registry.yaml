@@ -934,9 +934,12 @@ specifications:
       Operator-managed product-guide knowledge base
     repository: retriva-core
     path: specs/051-system-product-guide-kb
-    status: proposed
+    status: accepted
     allocated: "2026-12-02"
     notes: >-
+      owner-accepted 2026-12-02 at the proposed defaults of every open
+      point (OP-1 to OP-6); implementation authorized through the gates;
+      Phase 5 owner-reserved.
       allocated in the single project-wide specification sequence per
       Constitution v1.2 §43 before first presentation as PROPOSED;
       verified next free number after Spec 050 by registry and
@@ -1683,9 +1686,12 @@ adrs:
       collection and read-only over HTTP
     repository: retriva-core
     path: docs/adr/adr-050-operator-managed-product-guide-kb.md
-    status: proposed
+    status: accepted
     allocated: "2026-12-02"
     notes: >-
+      owner-accepted 2026-12-02 at the proposed defaults of every open
+      point (OP-1 to OP-6); implementation authorized through the gates;
+      Phase 5 owner-reserved.
       allocated in the single project-wide ADR sequence per Constitution
       v1.2 §43 before first presentation as PROPOSED; verified next free
       number after ADR 049 by registry and filesystem sweep across all

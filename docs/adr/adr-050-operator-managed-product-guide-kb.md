@@ -2,8 +2,10 @@
 
 ## Status
 
-**PROPOSED** — 2026-12-02. Owner acceptance reserved; implementation
-**NOT AUTHORIZED**.
+**ACCEPTED** — 2026-12-02, by the owner, together with Spec 051 at the
+proposed defaults of its open points. Implementation is authorized
+through Spec 051's gates; the rollout on `cust_0007` remains
+owner-reserved.
 
 Companion to Spec 051 (`retriva-core/specs/051-system-product-guide-kb/`).
 

@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Retriva Spec 051 — product-guide KB (additive delta)
-  version: "051-proposed"
+  version: "051-accepted"
   description: >-
-    PROPOSED (2026-12-02). Only the additions of Spec 051 are listed:
+    ACCEPTED (2026-12-02). Only the additions of Spec 051 are listed:
     two typed errors on existing Core KB and document mutation routes,
     and two additive fields on the gateway KB list. Every other field
     and route is unchanged.
