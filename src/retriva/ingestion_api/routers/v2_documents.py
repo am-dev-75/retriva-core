@@ -56,6 +56,13 @@ from retriva.ingestion_api.execution import CancellationError, JobStatus
 from retriva.ingestion_api.schemas_v2 import DeleteMetadataRequest
 from retriva.ingestion_api.metadata_validation import UserMetadataValidationError, validate_user_metadata
 from retriva.ingestion_api.deps import require_kb_exists, require_kbs_exist
+from retriva.ingestion_api.system_kb import (
+    guarded,
+    kb_ids_named,
+    refuse_if_system_document,
+    refuse_if_targets_system_kb,
+    system_kb_exclusions,
+)
 from retriva.ingestion_api.schemas_v2 import (
     DocumentIngestRequestV2,
     IngestResponseV2,
@@ -1114,12 +1121,17 @@ async def search_documents_v2(request: DocumentSearchRequest):
     response_model=IngestResponseV2,
     status_code=status.HTTP_202_ACCEPTED,
 )
+@guarded
 async def ingest_document_v2(
     payload: DocumentIngestRequestV2,
     background_tasks: BackgroundTasks,
     request: Request,
 ) -> IngestResponseV2:
     """Generic multi-parser ingestion (JSON body with ``source_uri``)."""
+    # Spec 051: never into the system product-guide KB, by kb_id or by
+    # user_metadata.kb_ids.
+    refuse_if_targets_system_kb(
+        "documents.ingest", kb_ids_named(payload.kb_id, payload.user_metadata))
     # KB enforcement (SDD): unknown kb_id → 404 before any work is scheduled.
     require_kb_exists(payload.kb_id)
     logger.debug(f"v2 ingest request: source_uri={payload.source_uri} kb_id={payload.kb_id}")
@@ -1154,6 +1166,7 @@ async def ingest_document_v2(
     response_model=IngestResponseV2,
     status_code=status.HTTP_202_ACCEPTED,
 )
+@guarded
 async def ingest_mediawiki_export_v2(
     payload: MediaWikiExportRequestV2,
     background_tasks: BackgroundTasks,
@@ -1165,6 +1178,9 @@ async def ingest_mediawiki_export_v2(
     optional ``assets/`` subdirectories. Each wiki page is processed as
     a separate document with content-hash deduplication.
     """
+    refuse_if_targets_system_kb(
+        "documents.mediawiki",
+        kb_ids_named(payload.kb_id, payload.user_metadata))
     require_kb_exists(payload.kb_id)
     logger.info(
         f"v2 MediaWiki export request: staged_dir={payload.staged_dir} "
@@ -1197,6 +1213,7 @@ async def ingest_mediawiki_export_v2(
     response_model=IngestResponseV2,
     status_code=status.HTTP_202_ACCEPTED,
 )
+@guarded
 async def upload_document_v2(
     background_tasks: BackgroundTasks,
     request: Request,
@@ -1234,6 +1251,11 @@ async def upload_document_v2(
             validate_user_metadata(parsed_metadata)
         except UserMetadataValidationError as e:
             raise HTTPException(status_code=422, detail=e.details)
+
+    # Spec 051: never into the system product-guide KB, by the Form kb_id
+    # or by user_metadata.kb_ids (checked before any resolution or I/O).
+    refuse_if_targets_system_kb(
+        "documents.upload", kb_ids_named(kb_id, parsed_metadata))
 
     # Resolve kb_id from user_metadata.kb_ids when the Form field is the
     # default and metadata carries an explicit KB list.
@@ -1484,6 +1506,7 @@ async def upload_document_v2(
 
 
 @router.delete("/{doc_id}", status_code=status.HTTP_204_NO_CONTENT)
+@guarded
 async def delete_document_v2(doc_id: str):
     """
     Delete a document and all its chunks from the vector store (v2).
@@ -1492,6 +1515,10 @@ async def delete_document_v2(doc_id: str):
     an informative message and returns 204 No Content.
     """
     logger.debug(f"Received request to delete document (v2): {doc_id}")
+    # Spec 051: a document of the system product-guide KB is read-only.
+    # Checked outside the best-effort try below, so the refusal is never
+    # swallowed into a 204.
+    refuse_if_system_document("documents.delete", doc_id)
     client = get_client()
     
     try:
@@ -1535,15 +1562,22 @@ async def delete_document_v2(doc_id: str):
 
 
 @router.delete("/metadata/filter", status_code=status.HTTP_204_NO_CONTENT)
+@guarded
 async def delete_documents_by_metadata_v2(request: DeleteMetadataRequest):
     """
     Delete all chunks from the vector store that match the given user_metadata filter (v2).
     """
     logger.debug(f"Received request to delete chunks by metadata (v2): {request.user_metadata_filter}")
+    # Spec 051: a filter that names the system product-guide KB is refused,
+    # and any other filter never deletes its chunks (must_not exclusion).
+    refuse_if_targets_system_kb(
+        "documents.delete_by_metadata",
+        kb_ids_named(None, request.user_metadata_filter))
     client = get_client()
     
     try:
-        delete_chunks_by_metadata(client, request.user_metadata_filter)
+        delete_chunks_by_metadata(client, request.user_metadata_filter,
+                                  must_not=system_kb_exclusions())
         logger.info(f"retriva_deleted chunks by metadata (v2): {request.user_metadata_filter}")
 
         # Graph cleanup for metadata-based deletion is not straightforward

@@ -49,6 +49,25 @@ logger = get_logger(__name__)
 #: Canonical id of the default KB. Seeded on first startup. Cannot be deleted.
 DEFAULT_KB_ID: str = "default"
 
+#: Spec 051 / ADR-050: the operator-managed product-guide KB.  Its id and
+#: name are reserved in every collection; only the in-container operator
+#: command creates or changes it (never an HTTP route).
+SYSTEM_KB_ID: str = "retriva-product-guide"
+SYSTEM_KB_NAME: str = "Retriva — guida del prodotto / product guide"
+
+#: ``settings`` keys that only the operator command may write (Spec 051 §7).
+RESERVED_SETTINGS_KEYS = frozenset(
+    {"system", "managed_by", "guide_version", "edition_digest"})
+
+
+def is_system_kb(record) -> bool:
+    """True for the system product-guide KB (reserved id, or a record the
+    operator marked ``settings.system = true``)."""
+    if getattr(record, "kb_id", None) == SYSTEM_KB_ID:
+        return True
+    return (getattr(record, "settings", None) or {}).get("system") is True
+
+
 #: Allowed shape of ``kb_id`` after slugification or when supplied explicitly.
 KB_ID_REGEX = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 

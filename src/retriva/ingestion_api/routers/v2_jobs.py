@@ -38,6 +38,12 @@ from retriva.ingestion_api.schemas_v2 import JobResponseV2
 from retriva.logger import get_logger
 
 logger = get_logger(__name__)
+from retriva.ingestion_api.system_kb import (
+    guarded,
+    kb_ids_named,
+    refuse_if_targets_system_kb,
+)
+
 router = APIRouter(prefix="/api/v2/jobs", tags=["v2-jobs"])
 
 _LEGACY_JOB_STATUSES = {
@@ -157,6 +163,7 @@ async def get_job_v2(job_id: str, request: Request):
 
 
 @router.post("/{job_id}/cancel", response_model=JobResponseV2)
+@guarded
 async def cancel_job_v2(job_id: str, request: Request):
     """Request durable cancellation of a job (Spec 025 §3.3).
 
@@ -169,6 +176,18 @@ async def cancel_job_v2(job_id: str, request: Request):
     from retriva.ingestion_api.durable_jobs import jobs_service
     from retriva.jobs.errors import JobNotFoundError
 
+    # Spec 051: the operator's product-guide ingestion jobs cannot be
+    # cancelled over HTTP.
+    try:
+        job = jobs_service().get_job(tenant_id=tenant_id, job_id=job_id)
+    except JobNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Job not found",
+        )
+    meta = job.input_metadata or {}
+    refuse_if_targets_system_kb(
+        "jobs.cancel", kb_ids_named(meta.get("kb_id"), meta.get("user_metadata")))
     try:
         decision = jobs_service().cancel(
             tenant_id=tenant_id, job_id=job_id)

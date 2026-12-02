@@ -470,9 +470,13 @@ def update_payload_by_doc_id(
     return count
 
 
-def delete_chunks_by_metadata(client: QdrantClient, metadata_filter: Dict[str, str]):
+def delete_chunks_by_metadata(client: QdrantClient, metadata_filter: Dict[str, str],
+                              must_not: Optional[list] = None):
     """
     Delete all chunks (points) in Qdrant that match the given user_metadata filter.
+
+    ``must_not`` conditions are excluded from the deletion (Spec 051: the
+    system product-guide KB's chunks are never deleted by a bulk filter).
     """
     rid = _get_req_id()
     logger.info(f"[{rid}] Deleting chunks for metadata_filter: {metadata_filter}")
@@ -489,7 +493,7 @@ def delete_chunks_by_metadata(client: QdrantClient, metadata_filter: Dict[str, s
     
     client.delete(
         collection_name=get_collection_name(),
-        points_selector=Filter(must=must_conditions),
+        points_selector=Filter(must=must_conditions, must_not=must_not or None),
     )
 
 

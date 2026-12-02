@@ -38,6 +38,13 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, status
+
+from retriva.ingestion_api.system_kb import (
+    guarded,
+    refuse_if_targets_system_kb,
+    refuse_reserved_identity,
+    refuse_reserved_settings,
+)
 from pydantic import BaseModel, Field
 
 from retriva.domain.kb import (
@@ -164,6 +171,7 @@ async def list_kbs() -> KBListResponse:
 
 
 @router.post("", response_model=KBResponse, status_code=status.HTTP_201_CREATED)
+@guarded
 async def create_kb(payload: KBCreateRequest) -> KBResponse:
     """Create a new KB.
 
@@ -171,7 +179,12 @@ async def create_kb(payload: KBCreateRequest) -> KBResponse:
     - ``kb_id`` if provided must match ``^[a-z0-9][a-z0-9_-]{0,63}$``.
     - Otherwise it is derived from ``name`` by slugification.
     - Collisions return ``409 Conflict``; no silent UUID suffixing.
+    - Spec 051: the system product-guide id and name are reserved (409
+      ``reserved_kb_identity``) and operator settings keys are refused
+      (422 ``reserved_kb_settings``).
     """
+    refuse_reserved_identity(payload.kb_id, payload.name)
+    refuse_reserved_settings(payload.settings)
     registry = KBRegistry()
     try:
         rec = registry.create(
@@ -201,6 +214,7 @@ async def get_kb(kb_id: str) -> KBResponse:
 
 
 @router.patch("/{kb_id}", response_model=KBResponse)
+@guarded
 async def update_kb(kb_id: str, payload: KBUpdateRequest) -> KBResponse:
     """Update mutable fields. ``kb_id`` is immutable.
 
@@ -208,6 +222,10 @@ async def update_kb(kb_id: str, payload: KBUpdateRequest) -> KBResponse:
     description, send an empty string (``""``); ``null`` / omission leaves
     it unchanged.
     """
+    refuse_if_targets_system_kb("kbs.patch", [kb_id])
+    refuse_reserved_settings(payload.settings)
+    if payload.name is not None:
+        refuse_reserved_identity(None, payload.name)
     registry = KBRegistry()
     try:
         rec = registry.update(
@@ -225,6 +243,7 @@ async def update_kb(kb_id: str, payload: KBUpdateRequest) -> KBResponse:
 
 
 @router.delete("/{kb_id}", status_code=status.HTTP_204_NO_CONTENT)
+@guarded
 async def delete_kb(kb_id: str) -> None:
     """Delete a KB and cascade to its vector points and dedup records.
 
@@ -249,6 +268,9 @@ async def delete_kb(kb_id: str) -> None:
     from retriva.domain.kb import DEFAULT_KB_ID, KBImmutableError
 
     registry = KBRegistry()
+
+    # Spec 051: the system product-guide KB is read-only over HTTP.
+    refuse_if_targets_system_kb("kbs.delete", [kb_id])
 
     # Step 1a — short-circuit the immutability invariant *before* touching
     # any store. Re-checking in step 4 would still work, but only after
