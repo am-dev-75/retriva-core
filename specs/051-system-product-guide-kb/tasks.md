@@ -103,12 +103,33 @@ their gates; Phase 5 is owner-reserved.
 
 ## Phase 3: Gateway and WebUI
 
-- [ ] 3.1 Gateway KB list: additive `system`, `read_only`.
-- [ ] 3.2 Gateway refusals mirroring §8 before calling Core.
-- [ ] 3.3 Presence check for Spec 050's effective selection;
+- [x] 3.1 Gateway KB list: additive `system`, `read_only`.
+- [x] 3.2 Gateway refusals mirroring §8 before calling Core.
+- [x] 3.3 Presence check for Spec 050's effective selection;
       `system_kb_missing_total{reason}`.
-- [ ] 3.4 WebUI: lock, fixed selection, hidden mutation actions.
-- [ ] 3.5 Gate 3 evidence.
+- [x] 3.4 WebUI: lock, fixed selection, hidden mutation actions.
+- [x] 3.5 Gate 3 evidence.
+
+### Gate 3 evidence (2026-12-02): PASSED
+
+| Item | Repository | Commit |
+|---|---|---|
+| KB list flags, mirrored refusals, presence check, typed-error relay (3.1-3.3) | retriva-gateway | `a9e67b8e468f3e530b7d967865c30fe4df21fca3` |
+| Lock, fixed selection, hidden mutation actions (3.4) | retriva-webui | `fcd814ff555d3ad916cc7a1e5b115829b8df3ed1` |
+
+- **Gateway:** 10 new tests pass. The suite has 1429 passed and only the
+  3 named pre-existing failures.
+- **WebUI:** 3 new tests pass. The suite has 98 passed; the 5 failures
+  are pre-existing (they fail identically at the previous commit). The
+  type check is clean.
+- **Finding:** the WebUI's KB selection is also the upload target. The
+  guide is therefore shown as a locked, always-checked entry but never
+  put in the selection; the gateway adds it to answers (Spec 050 §7.5),
+  and uploads never target it.
+- **Finding:** the gateway relayed Core's structured `detail` as the
+  error message object. It now unwraps `{code, message}`.
+- **Pending (Spec 050 Phase 2):** the presence check is ready for Spec
+  050 task 2.R5.2, which wires the effective KB selection.
 
 ## Phase 4: Guide v1 content
 
