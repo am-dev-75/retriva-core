@@ -1,0 +1,74 @@
+openapi: 3.1.0
+info:
+  title: Retriva Spec 051 — product-guide KB (additive delta)
+  version: "051-proposed"
+  description: >-
+    PROPOSED (2026-12-02). Only the additions of Spec 051 are listed:
+    two typed errors on existing Core KB and document mutation routes,
+    and two additive fields on the gateway KB list. Every other field
+    and route is unchanged.
+paths:
+  /api/v2/kbs/{kb_id}:
+    patch:
+      responses:
+        "403":
+          $ref: "#/components/responses/SystemKbReadOnly"
+    delete:
+      responses:
+        "403":
+          $ref: "#/components/responses/SystemKbReadOnly"
+  /api/v2/kbs:
+    post:
+      responses:
+        "409":
+          description: The reserved system KB id or name was requested.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TypedError"
+              example:
+                detail: {code: reserved_kb_identity, message: "This knowledge base name is reserved."}
+  /api/v2/documents:
+    post:
+      responses:
+        "403":
+          $ref: "#/components/responses/SystemKbReadOnly"
+  /api/v2/documents/{doc_id}:
+    delete:
+      responses:
+        "403":
+          $ref: "#/components/responses/SystemKbReadOnly"
+components:
+  responses:
+    SystemKbReadOnly:
+      description: The target is the system product-guide KB, which tenants cannot change.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/TypedError"
+          example:
+            detail: {code: system_kb_read_only, message: "The Retriva product guide is read-only."}
+  schemas:
+    TypedError:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [system_kb_read_only, reserved_kb_identity]
+            message:
+              type: string
+    GatewayKnowledgeBaseAdditions:
+      description: Additive fields on each entry of the gateway KB list.
+      type: object
+      properties:
+        system:
+          type: boolean
+          default: false
+        read_only:
+          type: boolean
+          default: false
