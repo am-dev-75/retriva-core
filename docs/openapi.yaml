@@ -5173,6 +5173,113 @@ paths:
             application/json:
               schema: {}
 
+  # Spec 052 (ADR-051): change sets. Internal, called by the gateway;
+  # every route answers 404 unless CHANGE_SETS_ENABLED. The acting person
+  # comes from X-Retriva-User (401 principal_required without it).
+  /api/v2/change-sets:
+    get:
+      tags: [change-sets]
+      summary: Past change sets of the tenant (newest first)
+      operationId: list_change_sets
+      parameters:
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        '200': {description: Change-set summaries}
+  /api/v2/change-sets/operations:
+    get:
+      tags: [change-sets]
+      summary: Declared operations (the gateway builds propose tools from them)
+      operationId: list_change_set_operations
+      responses:
+        '200': {description: Operation declarations}
+  /api/v2/change-sets/proposals:
+    post:
+      tags: [change-sets]
+      summary: Prepare one change and append it to the session's open change set (never applies)
+      operationId: propose_change
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [session_id, operation_id]
+              properties:
+                session_id: {type: string, minLength: 1, maxLength: 128}
+                operation_id: {type: string}
+                args: {type: object}
+      responses:
+        '201': {description: Prepared; the item id and the change set}
+        '404': {description: unknown_operation}
+        '409': {description: target_ambiguous (with candidates) or too_many_items}
+        '422': {description: change_invalid}
+  /api/v2/change-sets/current:
+    get:
+      tags: [change-sets]
+      summary: The open change set of a chat session
+      operationId: get_current_change_set
+      parameters:
+        - {name: session_id, in: query, required: true, schema: {type: string}}
+      responses:
+        '200': {description: The change set, with preview_hash and per-viewer can_commit}
+        '404': {description: no_open_change_set}
+  /api/v2/change-sets/{change_set_id}:
+    get:
+      tags: [change-sets]
+      summary: One change set
+      operationId: get_change_set
+      parameters:
+        - {name: change_set_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: The change set}
+        '404': {description: change_set_not_found}
+  /api/v2/change-sets/{change_set_id}/items/{item_id}:
+    delete:
+      tags: [change-sets]
+      summary: Remove one pending item before commit
+      operationId: remove_change_set_item
+      parameters:
+        - {name: change_set_id, in: path, required: true, schema: {type: string}}
+        - {name: item_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '204': {description: Removed}
+        '409': {description: change_set_not_open}
+        '422': {description: unknown_items}
+  /api/v2/change-sets/{change_set_id}/discard:
+    post:
+      tags: [change-sets]
+      summary: Discard the whole open change set
+      operationId: discard_change_set
+      parameters:
+        - {name: change_set_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: The discarded change set}
+        '409': {description: change_set_not_open}
+  /api/v2/change-sets/{change_set_id}/commit:
+    post:
+      tags: [change-sets]
+      summary: Commit all or selected items, bound to the previews shown (the only path to apply)
+      operationId: commit_change_set
+      parameters:
+        - {name: change_set_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [preview_hash]
+              properties:
+                preview_hash: {type: string, pattern: '^[0-9a-f]{64}$'}
+                item_ids: {type: array, items: {type: string}, maxItems: 50}
+                destructive_confirmation: {type: array, items: {type: string}, maxItems: 50}
+      responses:
+        '200': {description: The change set with per-item results}
+        '409': {description: preview_hash_mismatch, change_set_expired, change_set_not_open or target_confirmation_required (with item_ids)}
+        '422': {description: unknown_items}
+
 components:
   schemas:
     # --- Ingestion Schemas ---

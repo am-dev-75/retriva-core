@@ -324,6 +324,15 @@ class Settings(BaseSettings):
     # Run the expiration sweeper on API startup (best-effort cleanup).
     session_sweep_on_startup: bool = True
 
+    # ── Change sets (Spec 052; ADR-051) ──────────────────────────────────
+    # When False (default), the /api/v2/change-sets routes answer 404 and
+    # nothing reads or writes the change-set store.
+    change_sets_enabled: bool = False
+    # The default role before Entra (Spec 052 OP-1): comma-separated
+    # permissions granted to every authenticated principal; "*" grants
+    # every permission, "<module>:*" a whole module.
+    change_sets_default_permissions: str = "*"
+
     # ── GraphRAG ─────────────────────────────────────────────────────────
     # When False (default), graph indexing and graph retrieval are completely
     # disabled and the system behaves exactly as before.

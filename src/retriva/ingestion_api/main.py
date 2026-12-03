@@ -166,3 +166,7 @@ app.include_router(v2_metadata.router)
 app.include_router(v2_retrieval.router)
 app.include_router(v2_kbs.router)
 app.include_router(v2_sessions.router)
+
+# Spec 052: change sets (answers 404 unless CHANGE_SETS_ENABLED).
+from retriva.change_sets.api import router as _change_sets_router  # noqa: E402
+app.include_router(_change_sets_router)

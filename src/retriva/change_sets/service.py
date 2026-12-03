@@ -160,6 +160,14 @@ class ChangeSetService:
     def preview_hash_of(self, change_set: ChangeSet) -> str:
         return preview_hash(change_set.items)
 
+    def declarations(self):
+        return self._registry.declarations()
+
+    def can(self, principal_id: str, permission: str) -> bool:
+        """Whether a principal holds a permission (shown to each viewer
+        as ``can_commit``; enforced again at commit)."""
+        return bool(self._can(principal_id, permission))
+
     # -- proposing (never applies) -----------------------------------------
 
     def propose(self, *, tenant_id: str, session_id: str, principal_id: str,
@@ -257,6 +265,8 @@ class ChangeSetService:
             raise PreviewHashMismatch(change_set_id)
 
         pending = cs.pending_items()
+        if item_ids is not None and not item_ids:
+            raise UnknownItems([])
         if item_ids is None:
             selected = pending
         else:

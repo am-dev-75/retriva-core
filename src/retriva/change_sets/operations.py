@@ -148,6 +148,17 @@ class OperationDeclaration:
     def module(self) -> str:
         return self.operation_id.split(".", 1)[0]
 
+    def to_public(self) -> Dict[str, Any]:
+        """The declaration as the gateway sees it (propose tools)."""
+        return {
+            "operation_id": self.operation_id, "effect": self.effect.value,
+            "destructive": self.destructive, "permission": self.permission,
+            "target_identity": self.target_identity.value,
+            "reversibility": self.reversibility.value,
+            "params_schema": self.params_schema, "title": self.title,
+            "description": self.description,
+        }
+
     def validate_args(self, args: Any) -> Dict[str, Any]:
         """Closed-schema check of the proposal arguments (types, unknown
         and required keys); the module validates further in prepare."""
