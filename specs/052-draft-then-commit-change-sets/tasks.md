@@ -184,9 +184,54 @@ gates; Phase 6 is owner-reserved.
 
 ## Phase 4: WebUI
 
-- [ ] 4.1 Pending-changes panel in the chat.
-- [ ] 4.2 Changes page.
-- [ ] 4.3 Gate 4 evidence.
+- [x] 4.1 Pending-changes panel in the chat.
+- [x] 4.2 Changes page.
+- [x] 4.3 Gate 4 evidence.
+
+### Gate 4 evidence (2026-12-03): PASSED
+
+- **Implementation:** retriva-webui
+  `fe51988cac8348e48d52452f858e0b757dff06d8`.
+- **WebUI tests:**
+  - `features/change-sets/ChangeSets.test.tsx` passes (12): the panel,
+    the target confirmation, the preview-hash binding, the changed-list
+    reload, remove and discard, the Changes page, and availability.
+  - `api/gateway-client.changesets.test.ts` passes (7): the client
+    calls, the error envelope, and the chat body with and without the
+    session id.
+- **WebUI suite:** 117 passed, 5 failed (the known baseline failures).
+  `tsc -b` and the production build pass. eslint is clean on the new
+  and changed files, apart from one warning in `ChatContainer` that
+  predates this work.
+- **Not yet run:** an end-to-end run with all services up and the flag
+  on. Each side of every boundary is tested (WebUI against the gateway
+  contract, the gateway against Core's, Core and CRM against real
+  PostgreSQL). The live run is part of Phase 6 (owner-reserved
+  enablement).
+
+#### Decisions recorded at Gate 4
+
+1. **The WebUI discovers change sets with one probe of
+   `GET /api/v2/change-sets`.** It answers 404 while the flag is off, so
+   no separate capability flag is needed. With the flag off there is no
+   panel and no Changes entry.
+2. **One session id per conversation (page load).** It is sent as
+   `session_id` alone, without `tools_enabled`, and only when change
+   sets are on. Otherwise the gateway would invent a session per turn
+   and the proposals of one conversation would scatter.
+   - The chat body stays byte-identical with the flag off.
+   - Side effect when on: the gateway's existing per-session continuity
+     (legacy CRM-workflow follow-up, import-batch context) now spans the
+     conversation.
+   - An attachment session takes precedence, and with change sets on
+     the attachment session is the conversation session.
+3. **"Commit all" commits only the items the viewer can commit.** Items
+   without the permission cannot be selected, and the panel names the
+   permission they need. OP-2 still lets someone who holds it commit
+   them.
+4. **The second click names the targets of the destructive or
+   irreversible items** (OP-6), and the panel sends them as
+   `destructive_confirmation`.
 
 ## Phase 5: Spec 050 revision
 
