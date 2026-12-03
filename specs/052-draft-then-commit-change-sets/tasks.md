@@ -14,16 +14,43 @@ gates; Phase 6 is owner-reserved.
 
 ## Phase 1: Core
 
-- [ ] 1.1 `OperationDeclaration` and the operation registry; conformance
+- [x] 1.1 `OperationDeclaration` and the operation registry; conformance
       test (every declared field present; every assistant `STATE_CHANGE`
       tool has a declared operation, or is listed as pending migration).
-- [ ] 1.2 Change-set store (PostgreSQL migration, RLS by tenant): sets,
+      Core part done: declaration validation and the registry. The
+      assistant-tool coverage check moves to task 2.1, because the
+      assistant's tools live in the gateway.
+- [x] 1.2 Change-set store (PostgreSQL migration, RLS by tenant): sets,
       items, status, preview hash, expiry.
-- [ ] 1.3 Commit service: permission check per item, ordered apply,
+- [x] 1.3 Commit service: permission check per item, ordered apply,
       `STALE` / `DENIED` / `FAILED` / `APPLIED`, partial commit report,
       idempotency on item id.
-- [ ] 1.4 Expiry job; content-free counters.
-- [ ] 1.5 Gate 1 evidence.
+- [x] 1.4 Expiry job; content-free counters. Expiry is enforced on every
+      read, and `python -m retriva.change_sets expire` closes stale sets
+      on a schedule (the deployment cron entry is a Phase 6 step).
+- [x] 1.5 Gate 1 evidence.
+
+### Gate 1 evidence (2026-12-03): PASSED
+
+- Implementation: `a5723315d623ba1f69c898911d17541fb8d555ba`.
+- `tests/test_change_sets.py`: 33 passed (acceptance A.1, A.3, A.4 and
+  B.1-B.8, with an in-memory store and a demo module).
+- `tests/test_change_sets_postgres.py`: 11 passed on a real scratch
+  PostgreSQL 16 cluster (migration, idempotent upgrade, forced RLS and
+  tenant isolation, fail-closed tenant context, grants, one live set per
+  session, concurrent-commit guard, privileged expiry, CLI stream
+  registration).
+- Existing migration suites (platform integration, knowledge
+  migration, migration contract): 49 passed with the new stream
+  registered.
+- **Core suite:** 1336 passed, 1 skipped, 23 failed, 13 errors. There is
+  no new failure or error against the clean HEAD baseline; the remaining
+  failures need live services.
+- **Deviation recorded:** acceptance A.2 (assistant `STATE_CHANGE` tools
+  without a declared operation) is tested in Phase 2 (task 2.1).
+- **Decision recorded:** items not selected, or not reached because an
+  earlier item failed, stay `PENDING` in the `OPEN` set, so they can be
+  committed later; the set closes when no pending item is left.
 
 ## Phase 2: Gateway
 
