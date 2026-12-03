@@ -112,10 +112,75 @@ gates; Phase 6 is owner-reserved.
 
 ## Phase 3: CRM Assistant
 
-- [ ] 3.1 Declarations for the first operations (OP-8).
-- [ ] 3.2 `prepare` (preview, preconditions, strong target identity) and
+- [x] 3.1 Declarations for the first operations (OP-8).
+- [x] 3.2 `prepare` (preview, preconditions, strong target identity) and
       `apply` (re-check, one transaction, idempotent, audit) for each.
-- [ ] 3.3 Gate 3 evidence.
+- [x] 3.3 Gate 3 evidence.
+
+### Gate 3 evidence (2026-12-03): PASSED
+
+- **Implementation:**
+  - retriva-crm-assistant `16aed57fa880996181b033b7820a285a96c424be`
+    (five operations);
+  - retriva-gateway `bff9ebe8da039eae5f61a1a505342175cf6d4112` (the five
+    direct tools migrated).
+- **First operations (OP-8, by frequency of the write requests in the
+  Spec 050 evaluation corpus):**
+
+  | Operation | Corpus cases |
+  |---|---|
+  | `crm.commit_company_import` | 9 |
+  | `crm.approve_acp` | 5 |
+  | `crm.activate_acp` | 4 |
+  | `crm.create_campaign` | 3 |
+  | `crm.mark_company_addressed` | 3 |
+
+  34 CRM tools stay pending migration.
+- **CRM tests:** `tests/test_change_set_operations.py` passes (20),
+  running end to end through Core's `ChangeSetService` on the real CRM
+  PostgreSQL stack. Covered:
+  - the proposal writes nothing;
+  - the commit applies as the committer;
+  - a replay writes nothing twice;
+  - refusals at prepare;
+  - STALE when the target changed meanwhile, or when the CRM tenant
+    changed;
+  - DENIED without permission;
+  - the destructive target confirmation;
+  - three operations committed together.
+- **CRM suite:** 2475 passed, 12 skipped, 2 failed. Both failures
+  (`test_isolated_acceptance_slice_e1`,
+  `test_icp_sheet_equals_scoring_dimensions`) fail on the clean tree
+  too, so they predate this work.
+- **Gateway:** the change-set tests pass (23). Full suite: 1452 passed,
+  3 failed (the known baseline failures).
+
+#### Decisions recorded at Gate 3
+
+1. **`apply` calls the same domain function as the existing CRM route,
+   acting as the committer.** CRM's permission checks and audit records
+   therefore stay as they are. A CRM permission refusal becomes
+   `DENIED`; other domain errors become `FAILED` with the domain code
+   only.
+2. **Idempotency is checked per operation.**
+   - The domain's idempotency key is the item id.
+   - Import commit: a replay is recognised only if a commit row carries
+     the item's key, because the domain replays any committed batch.
+   - ACP approval: a replay only if the latest approval record names
+     the committer.
+   - Campaign creation: through the item id in the campaign metadata.
+3. **Each item records the CRM tenant at prepare time**, because CRM
+   resolves its tenant separately from Core. A different tenant at
+   commit is `STALE`.
+4. **Activation while another ACP is active is refused at prepare.**
+   Replacing an active ACP stays the separate supersede step.
+5. **Approving a `REVIEW_READY` version moves it to `UNDER_REVIEW`
+   first**, as the direct tool does. These are two domain calls, not
+   one transaction; the transition is the accepted lifecycle step.
+6. **The direct tools' in-chat confirmation (Spec 001 Phase C) is no
+   longer reached once the flag is on.** `activate_acp` leaves the
+   registry. Removing that code belongs to the Spec 050 revision
+   (Phase 5).
 
 ## Phase 4: WebUI
 
