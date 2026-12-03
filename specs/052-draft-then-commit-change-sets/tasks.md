@@ -54,13 +54,61 @@ gates; Phase 6 is owner-reserved.
 
 ## Phase 2: Gateway
 
-- [ ] 2.1 Propose tools generated from declarations (call `prepare`,
+- [x] 2.1 Propose tools generated from declarations (call `prepare`,
       append the item; never `apply`).
-- [ ] 2.2 Change-set API (`GET`, remove item, discard, commit with
+- [x] 2.2 Change-set API (`GET`, remove item, discard, commit with
       preview hash).
-- [ ] 2.3 `CHANGE_SETS_ENABLED` (default off); flag-off byte-identity
+- [x] 2.3 `CHANGE_SETS_ENABLED` (default off); flag-off byte-identity
       test.
-- [ ] 2.4 Gate 2 evidence.
+- [x] 2.4 Gate 2 evidence.
+
+### Gate 2 evidence (2026-12-03): PASSED
+
+- **Implementation:**
+  - retriva-core `63375cae54758cdaf5ab1acb21411e6a025fe86d` (internal
+    change-set routes);
+  - retriva-gateway `a53b5a99b737d743083fdda0887fdb28c19777c6` (propose
+    tools, coverage, public API, flag).
+- **Core:** `tests/test_change_sets_api.py` passes (11). The Phase 1
+  tests still pass (33 + 11), as does the Spec 051 read-only guard.
+  - Full suite: 1347 passed, 1 skipped, 23 failed, 13 errors, with no
+    new failure or error against the clean baseline.
+  - The OpenAPI tracking test needed the eight new paths in
+    `docs/openapi.yaml`.
+- **Gateway:** `tests/test_change_sets_gateway.py` passes (22). The
+  presence-tool, tool-effect and routing-catalog suites still pass.
+  - Full suite: 1451 passed, 3 failed (the known baseline failures).
+- **Acceptance A.2** (moved from Gate 1): every direct `STATE_CHANGE`
+  or `PAID_COMPUTE` tool is classified.
+  - Migrated: none yet.
+  - Pending migration: 39 CRM tools. The test found
+    `qualify_candidates` and `cancel_qualification_job`, which the
+    first listing had missed.
+- **Flag off:** the tool registry, tool schemas and routing card digest
+  match the pinned fingerprints byte for byte. Both services answer 404
+  on every change-set route.
+
+#### Decisions recorded at Gate 2
+
+1. **Core exposes internal routes** (`/api/v2/change-sets/...`,
+   including `GET /operations` and `POST /proposals`). The gateway is a
+   separate service and reaches the change-set service only over HTTP.
+   The acting person travels in `X-Retriva-User`, as for the CRM
+   Assistant.
+2. **Propose tools use the `SESSION_ARTIFACT` effect** until Spec 050's
+   `PROPOSE` admission level (Phase 5). Until then they are available
+   in turns that admit session artifacts. "Every turn" (§7) arrives
+   with Phase 5.
+3. **Propose tools are left off the routing family cards**, like the
+   knowledge-base search tool. They are named
+   `propose_<module>__<operation>`; the double underscore separates
+   them from direct tools such as `propose_acp_cohort`.
+4. **Direct write tools stay in the registry until their module
+   declares the operation** (CRM: Phase 3). Turning the flag on before
+   then adds propose tools but removes nothing.
+5. **The new routes appear in both OpenAPI documents even when off**,
+   where they answer 404. The byte-identity requirement covers the tool
+   registry, schemas and cards.
 
 ## Phase 3: CRM Assistant
 
