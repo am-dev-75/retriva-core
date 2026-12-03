@@ -1,8 +1,10 @@
 # Spec 052 — Draft-Then-Commit Change Sets for Every Write
 
 Spec pack: `052-draft-then-commit-change-sets`
-Status: **PROPOSED** (2026-12-03). Owner acceptance reserved;
-implementation **NOT AUTHORIZED**.
+Status: **ACCEPTED** by the owner on 2026-12-03, with every open point
+in §14 (OP-1 to OP-8) at its proposed default. Implementation is
+authorized through the gates in `plan.md`; Phase 6 (rollout on
+`cust_0007`) remains owner-reserved.
 Number: 052 (project-wide specification sequence; allocated 2026-12-03
 in `retriva-core/docs/governance/spec-adr-registry.yaml` before first
 presentation, Constitution §43)
@@ -280,6 +282,9 @@ Until that revision, Spec 050 Phase 2 continues only with the parts that
 do not concern write handling.
 
 ## 14. Open points for the owner
+
+Owner decision (2026-12-03): all OP-1 to OP-8 accepted at the proposed
+default.
 
 | # | Question | Proposed default |
 |---|---|---|

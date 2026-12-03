@@ -1,6 +1,6 @@
 # Spec 052 — Acceptance
 
-Status: **PROPOSED** (2026-12-03). Every item is a test or a recorded
+Status: **ACCEPTED** (2026-12-03). Every item is a test or a recorded
 owner check (Constitution §39).
 
 ## A. Contract and registry

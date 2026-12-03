@@ -1,6 +1,6 @@
 # Spec 052 — Plan
 
-Status: **PROPOSED** (2026-12-03). Phases follow Constitution §37–§40.
+Status: **ACCEPTED** (2026-12-03). Phases follow Constitution §37–§40.
 
 | Phase | Content | Repositories | Gate |
 |---|---|---|---|

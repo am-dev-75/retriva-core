@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Retriva Spec 052 — change sets (additive)
-  version: "052-proposed"
+  version: "052-accepted"
   description: >-
-    PROPOSED (2026-12-03). The change-set API exposed by the gateway to the
+    ACCEPTED (2026-12-03). The change-set API exposed by the gateway to the
     WebUI and API clients. Additive: no existing route changes.
 paths:
   /api/v2/change-sets/current:

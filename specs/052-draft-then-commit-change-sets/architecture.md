@@ -1,6 +1,6 @@
 # Spec 052 — Architecture
 
-Status: **PROPOSED** (2026-12-03). Companion to `spec.md`.
+Status: **ACCEPTED** (2026-12-03). Companion to `spec.md`.
 
 ## Flow
 
