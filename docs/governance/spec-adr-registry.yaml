@@ -953,6 +953,28 @@ specifications:
       deployment's feature settings, owner-validated content;
       companion ADR-050
 
+  - number: "052"
+    title: >-
+      Draft-then-commit change sets for every write
+    repository: retriva-core
+    path: specs/052-draft-then-commit-change-sets
+    status: proposed
+    allocated: "2026-12-03"
+    notes: >-
+      allocated in the single project-wide specification sequence per
+      Constitution v1.2 §43 before first presentation as PROPOSED;
+      verified next free number after Spec 051 by registry and
+      filesystem sweep across all repositories (no other 052-* spec
+      directory); owner acceptance reserved and implementation NOT
+      AUTHORIZED; records the owner decision of 2026-12-03 (option C:
+      every change is drafted and applied only by an explicit commit);
+      one operation contract for every module (declaration, read-only
+      prepare, idempotent apply with preconditions), per-session change
+      sets in Core's PostgreSQL, permission checks at commit, a preview
+      hash binding the commit to what was shown, no in-chat
+      confirmation; requires a Spec 050 revision of its write handling;
+      companion ADR-051
+
 adrs:
   - number: "001"
     title: Generic session attachment processing
@@ -1701,3 +1723,20 @@ adrs:
       security decision (system KB read-only over HTTP with no override)
       and the operator path (in-container command, no new network
       credential); companion Spec 051
+
+  - number: "051"
+    title: >-
+      Every write is a draft until a person commits it
+    repository: retriva-core
+    path: docs/adr/adr-051-draft-then-commit-change-sets.md
+    status: proposed
+    allocated: "2026-12-03"
+    notes: >-
+      allocated in the single project-wide ADR sequence per Constitution
+      v1.2 §43 before first presentation as PROPOSED; verified next free
+      number after ADR 050 by registry and filesystem sweep across all
+      repositories (no adr-051* file); owner acceptance reserved and
+      implementation NOT AUTHORIZED; records the owner's choice of
+      draft-then-commit (option C) among five compared approaches, the
+      operation contract, permission checks at commit and the
+      preview-hash binding; companion Spec 052

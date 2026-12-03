@@ -1,0 +1,91 @@
+openapi: 3.1.0
+info:
+  title: Retriva Spec 052 — change sets (additive)
+  version: "052-proposed"
+  description: >-
+    PROPOSED (2026-12-03). The change-set API exposed by the gateway to the
+    WebUI and API clients. Additive: no existing route changes.
+paths:
+  /api/v2/change-sets/current:
+    get:
+      summary: The OPEN change set of the current chat session
+      parameters:
+        - {name: session_id, in: query, required: true, schema: {type: string}}
+      responses:
+        "200": {content: {application/json: {schema: {$ref: "#/components/schemas/ChangeSet"}}}}
+        "404": {description: No open change set}
+  /api/v2/change-sets/{change_set_id}/items/{item_id}:
+    delete:
+      summary: Remove one item before commit
+      responses:
+        "204": {description: Removed}
+        "409": {description: The set is not OPEN}
+  /api/v2/change-sets/{change_set_id}/discard:
+    post:
+      summary: Discard the whole set
+      responses:
+        "200": {content: {application/json: {schema: {$ref: "#/components/schemas/ChangeSet"}}}}
+  /api/v2/change-sets/{change_set_id}/commit:
+    post:
+      summary: Commit all or selected items, bound to the previews shown
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [preview_hash]
+              properties:
+                preview_hash: {type: string, pattern: "^[0-9a-f]{64}$"}
+                item_ids: {type: array, items: {type: string}, description: "Omit to commit all items"}
+                destructive_confirmation:
+                  type: array
+                  items: {type: string}
+                  description: "The target names confirmed for destructive or irreversible items"
+      responses:
+        "200": {content: {application/json: {schema: {$ref: "#/components/schemas/ChangeSet"}}}}
+        "409": {description: "preview_hash_mismatch, change_set_expired or change_set_not_open"}
+  /api/v2/change-sets:
+    get:
+      summary: Past change sets (Changes page)
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: "#/components/schemas/ChangeSetSummary"}}
+components:
+  schemas:
+    ChangeSet:
+      type: object
+      required: [change_set_id, status, items, preview_hash, expires_at]
+      properties:
+        change_set_id: {type: string}
+        status: {type: string, enum: [OPEN, COMMITTING, COMMITTED, PARTIALLY_COMMITTED, DISCARDED, EXPIRED, FAILED]}
+        preview_hash: {type: string}
+        expires_at: {type: string, format: date-time}
+        items: {type: array, items: {$ref: "#/components/schemas/ChangeItem"}}
+    ChangeItem:
+      type: object
+      required: [item_id, operation_id, title, preview, can_commit, destructive, reversibility]
+      properties:
+        item_id: {type: string}
+        operation_id: {type: string}
+        title: {type: string}
+        preview:
+          type: object
+          description: Before and after values on the strongly identified target, counts, warnings, conflicts
+        can_commit: {type: boolean}
+        required_permission: {type: string}
+        destructive: {type: boolean}
+        reversibility: {type: string, enum: [REVERSIBLE, COMPENSABLE, IRREVERSIBLE]}
+        result: {type: string, enum: [PENDING, APPLIED, STALE, DENIED, FAILED]}
+    ChangeSetSummary:
+      type: object
+      properties:
+        change_set_id: {type: string}
+        status: {type: string}
+        proposed_by: {type: string}
+        committed_by: {type: string}
+        committed_at: {type: string, format: date-time}
+        item_count: {type: integer}
