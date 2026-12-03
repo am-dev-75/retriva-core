@@ -235,10 +235,36 @@ gates; Phase 6 is owner-reserved.
 
 ## Phase 5: Spec 050 revision
 
-- [ ] 5.1 Spec 050 revision (Spec 052 §13), reviewed and accepted.
-- [ ] 5.2 Routing changes: `PROPOSE` admission; write intent produces
+- [x] 5.1 Spec 050 revision (Spec 052 §13), reviewed and accepted.
+- [x] 5.2 Routing changes: `PROPOSE` admission; write intent produces
       proposals.
-- [ ] 5.3 Gate 5 evidence.
+- [x] 5.3 Gate 5 evidence.
+
+### Gate 5 evidence (2026-12-03): PASSED
+
+- **Revision 6 of Spec 050 (§20):**
+  - proposed in retriva-gateway
+    `11b5a5378e40dc44c41c4e19d8d5dc464498787b`;
+  - accepted by the owner on 2026-12-03, with OP-32–OP-36 at their
+    defaults (`13b094e35d2e018a20559e77d88cd0f58e865164`).
+- **Routing changes:** retriva-gateway
+  `27a2a0e058f845f7992fd5da0aa82717a398a0f5`.
+  - The `PROPOSAL` effect and the `PROPOSE` level.
+  - Read paths, the consequential clarification and
+    `WRITE_NOT_RECOGNIZED` are served `PROPOSE`; vetoed turns stay
+    `PURE_READ`.
+  - No in-chat confirmation is claimed.
+  - The prompt rule for change requests that no operation fits.
+- **Evidence:** Spec 050 Gate 2R evidence in retriva-gateway
+  `specs/050-capability-grounded-multi-plane-routing/tasks.md`.
+  - 25 routing tests; flag-off byte identity.
+  - Gateway suite: 1477 passed, 3 failed (known).
+- **Transitional:** `NON_DESTRUCTIVE` and `FULL` remain only for the 34
+  direct tools pending migration (Spec 050 OP-32).
+- **Still open:** "every turn can propose" (§7) holds on every path the
+  gateway serves today: the forced/`data` path, the v2 FAMILY path, and
+  T1a/T2/attachment (`FULL`). On the v3 `auto` path it takes effect
+  when Spec 050 Phase 2 wires `plane_resolution` into chat.
 
 ## Phase 6: Owner-reserved rollout
 
