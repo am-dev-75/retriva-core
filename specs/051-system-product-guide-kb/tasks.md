@@ -133,8 +133,13 @@ their gates; Phase 5 is owner-reserved.
 
 ## Phase 4: Guide v1 content
 
-- [ ] 4.1 Draft the §5.2 pages in Italian and English from accepted
+- [x] 4.1 Draft the §5.2 pages in Italian and English from accepted
       specs and code, each with its `Sources` section, as `PROPOSED`.
+      Done 2026-12-03 in `retriva-user-guide` commit
+      `da1349f75a52bb7b048081f238c784242ab8b743`: 17 topics, 34 pages,
+      edition digest `57cde46208ae95e7a9861445cbbd28e0892f61b9f73237bed1e6d18c0c645380`
+      (all flags on). Page status and the questions each page answers are
+      tracked in that repository's `VALIDATION.md`. Not owner-validated.
 - [ ] 4.2 Owner validation of every page (OP-3).
 - [ ] 4.3 Gate 4: validator clean, every page validated.
 
