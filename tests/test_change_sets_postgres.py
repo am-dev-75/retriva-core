@@ -167,6 +167,34 @@ def test_expire_command_prints_a_count_only(env, capsys):
     assert out.startswith('{"expired": ') and "acme" not in out
 
 
+def test_expire_schedule_repeats_and_survives_errors(capsys):
+    from retriva.change_sets.__main__ import main
+
+    class Flaky:
+        calls = 0
+
+        def expire_due(self, now):
+            Flaky.calls += 1
+            if Flaky.calls == 2:
+                raise RuntimeError("database restarting")
+            return 3
+
+    slept = []
+    assert main(["expire", "--every", "3600"], store=Flaky(),
+                sleep=slept.append, max_runs=3) == 0
+    lines = capsys.readouterr().out.strip().splitlines()
+    assert lines == ['{"expired": 3}',
+                     '{"expired": null, "error": "RuntimeError"}',
+                     '{"expired": 3}']
+    assert slept == [3600, 3600]
+
+
+def test_expire_interval_has_a_floor():
+    from retriva.change_sets.__main__ import main
+    with pytest.raises(SystemExit):
+        main(["expire", "--every", "5"], store=object())
+
+
 def test_cli_registers_the_stream():
     from retriva.infrastructure.postgres.migrate import (
         CORE_STREAM_PROVIDER_MODULES, _registry_from)
