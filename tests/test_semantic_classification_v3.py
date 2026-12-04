@@ -598,6 +598,16 @@ def test_write_without_target_requires_write_requested():
         clarify_reason="WRITE_WITHOUT_TARGET", write_requested=True))
 
 
+def test_v3_prompt_product_guide_rule():
+    """Revision 5 (D-37): questions about Retriva itself are KB."""
+    t = sem._SEMANTIC_SYSTEM_PROMPT_TEMPLATE_V3
+    assert "A question about Retriva itself" in t
+    assert "always among the knowledge bases" in t
+    assert t.count("A question about Retriva itself") == 1
+    # The template still formats with its placeholders.
+    assert "{families}" in t and "{kb_cards}" in t
+
+
 def test_v3_prompt_revision_4_rules():
     """W-1b, A-4, L-6: the widened write_requested and
     attachment_referenced definitions, and KB cards framed as data."""
@@ -670,5 +680,8 @@ def test_v2_endpoint_unaffected_by_v3_flag(client, monkeypatch):
 
 
 # Re-pinned by Spec 050 revision 4 (W-1b, A-4, L-6, L-7); was d4b0329b….
-_PINNED_V3 = "a34b18c1848a0cac07f51d160b80a7723009d7f8bf5abfb7092bdfd515b4576b"
+# Re-pinned by Spec 050 revision 5 (D-37, task 2.R5.5): the rule that a
+# question about Retriva itself is answered from the always-present
+# product documentation (KB).  v2 is unchanged.
+_PINNED_V3 = "df1aff90ec7d324946240bbf46f01d26902c970519ff523f812ac8b3029a418b"
 _PINNED_V2 = "f3ef19f183a1a417edbec12e0237078db471f1aa4bb1bb9fbd304a18d6aeb03d"
