@@ -269,3 +269,42 @@ gates; Phase 6 is owner-reserved.
 ## Phase 6: Owner-reserved rollout
 
 - [ ] 6.1 Flag on for `cust_0007`; walkthrough; Gate 6 sign-off.
+      Flag on: done 2026-12-04 (record below). Walkthrough and sign-off:
+      owner.
+
+### Phase 6 rollout record (2026-12-04)
+
+- **Owner instruction:** "Go ahead with phase 6" (2026-12-04).
+- **Code built:**
+  - Core `dfbaa5a1b6bcf84d20d267b24941c950d594b1c1` (adds
+    `expire --every`; 57 change-set tests pass);
+  - CRM `16aed57fa880996181b033b7820a285a96c424be`;
+  - gateway `b30a9c92120c57ef8037612abb200ba626e822bd`;
+  - WebUI `fe51988cac8348e48d52452f858e0b757dff06d8`.
+- **Deployment:** retriva-local-containerized-deployment
+  `8f6a58aca9d6a42032bf4b5ab28f12d97fe5ef40`. It adds the expiry
+  service, the `.env.example` settings and
+  `docs/change-sets-runbook.md` (checks, the owner walkthrough,
+  rollback).
+- **`cust_0007`:**
+  - images `retriva-core` / `retriva-ingestion :spec052-dfbaa5a`, with a
+    rebuilt gateway, WebUI and core base;
+  - the previous images are tagged `:pre-spec052`;
+  - the env backup is `.env.cust_0007.bak-pre-spec052`;
+  - `core.change_sets` v1 is applied;
+  - `CHANGE_SETS_ENABLED=true`.
+- **Live checks (all passed):**
+  - Core declares the five CRM operations;
+  - the gateway probe answers 200;
+  - a session without proposals gets the typed 404;
+  - a propose / view / discard round trip ran through CRM `prepare`,
+    Core and the gateway with no CRM write. It left one DISCARDED set by
+    `rollout-check`;
+  - the WebUI bundle contains the panel;
+  - the expiry service logs `{"expired": 0}`;
+  - every service is healthy.
+- **Open for Gate 6:**
+  - the owner walkthrough (runbook §"Owner walkthrough"). It is the
+    first commit of a real change, and the first time the live model
+    chooses a propose tool;
+  - the owner's sign-off.
