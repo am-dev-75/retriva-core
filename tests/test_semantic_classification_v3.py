@@ -101,6 +101,66 @@ def _decision(**over):
 # Strict parse table (§6.2)
 # ---------------------------------------------------------------------------
 
+# --- Revision 7 (§21, D-39): harmless format variations ------------------
+
+@pytest.mark.parametrize("given, planes, families", [
+    (dict(planes=["KB", "DATA"], families=["CAMPAIGN"]),
+     ["DATA", "KB"], ["CAMPAIGN"]),
+    (dict(planes=["DATA", "DATA"], families=["CAMPAIGN", "ACP", "ACP"]),
+     ["DATA"], ["ACP", "CAMPAIGN"]),
+    (dict(planes=["KB"], families=["CAMPAIGN"]), ["KB"], []),
+    (dict(planes=["KB", "KB"], families=["QUALIFICATION"]), ["KB"], []),
+])
+def test_revision_7_accepts_harmless_format_variations(given, planes,
+                                                       families):
+    payload = _decision(**given)
+    with pytest.raises(Exception):
+        SemanticRouteDecisionV3.model_validate(payload)   # strict as before
+    decision = sem.validate_semantic_v3_payload(
+        payload, allowed_families=("ACP", "CAMPAIGN", "QUALIFICATION"),
+        attachment_present=False)
+    assert decision.planes == planes and decision.families == families
+    assert sem.validate_semantic_v3_shape(payload).planes == planes
+
+
+@pytest.mark.parametrize("bad", [
+    dict(planes=["KB", "DATA"], extra_field=1),          # unknown field
+    dict(planes=["DATA", "SQL"]),                        # unknown plane
+    dict(planes="DATA"),                                 # wrong type
+    dict(families="CAMPAIGN"),                           # wrong type
+    dict(planes=["KB", "DATA"], families=["NOWHERE"]),   # not in catalog
+    dict(planes=[], families=[], clarify=False),         # empty planes
+    dict(confidence=1.5), dict(confidence=float("nan")),
+    dict(clarify=False, clarify_reason="OUT_OF_SCOPE"),
+    dict(planes=[], families=[], clarify=True,
+         clarify_reason="WRITE_WITHOUT_TARGET", write_requested=False),
+    dict(attachment_referenced=True),                    # no attachment
+])
+def test_revision_7_relaxes_nothing_else(bad):
+    with pytest.raises(Exception):
+        sem.validate_semantic_v3_payload(
+            _decision(**bad), allowed_families=("ACP", "CAMPAIGN"),
+            attachment_present=False)
+
+
+def test_revision_7_normalization_never_adds_anything():
+    payload = _decision(planes=["KB"], families=["CAMPAIGN"],
+                        write_requested=False)
+    out = sem.normalize_v3_reply(payload)
+    assert set(out) == set(payload)
+    assert out["write_requested"] is False and out["planes"] == ["KB"]
+    assert {k: v for k, v in out.items() if k not in ("planes", "families")} \
+        == {k: v for k, v in payload.items()
+            if k not in ("planes", "families")}
+    assert sem.normalize_v3_reply("not a dict") == "not a dict"
+
+
+def test_revision_7_prompt_asks_for_the_format():
+    t = sem._SEMANTIC_SYSTEM_PROMPT_TEMPLATE_V3
+    assert t.count('in alphabetical order, each value once') == 1
+    assert '"DATA" before "KB"' in t
+
+
 @pytest.mark.parametrize("payload", [
     _decision(),
     _decision(planes=["DATA", "KB"], families=[]),
@@ -683,5 +743,6 @@ def test_v2_endpoint_unaffected_by_v3_flag(client, monkeypatch):
 # Re-pinned by Spec 050 revision 5 (D-37, task 2.R5.5): the rule that a
 # question about Retriva itself is answered from the always-present
 # product documentation (KB).  v2 is unchanged.
-_PINNED_V3 = "df1aff90ec7d324946240bbf46f01d26902c970519ff523f812ac8b3029a418b"
+# Re-pinned by Spec 050 revision 7 (D-39): the reply-format sentence.
+_PINNED_V3 = "e061bfc200ae9d3376a4f5a7e6f038224d36979f1005a357c2565996818a7f65"
 _PINNED_V2 = "f3ef19f183a1a417edbec12e0237078db471f1aa4bb1bb9fbd304a18d6aeb03d"

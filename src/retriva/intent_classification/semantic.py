@@ -446,13 +446,40 @@ class SemanticRouteDecisionV3(BaseModel):
         return self
 
 
+def normalize_v3_reply(payload: Any) -> Any:
+    """Spec 050 revision 7 (§21, D-39): accept two harmless variations of
+    the model's reply format before the strict check.
+
+    ``planes`` and ``families`` are sorted and de-duplicated, and
+    ``families`` becomes ``[]`` when ``planes`` has no ``"DATA"`` (families
+    only assist the DATA plane).  Nothing is added and no other field is
+    touched; a value of the wrong type is left as it is, so the strict
+    check still rejects it.
+    """
+    if not isinstance(payload, dict):
+        return payload
+    out = dict(payload)
+    planes = out.get("planes")
+    if isinstance(planes, list) and all(isinstance(p, str) for p in planes):
+        out["planes"] = sorted(set(planes))
+    families = out.get("families")
+    if isinstance(families, list) and all(
+            isinstance(f, str) for f in families):
+        families = sorted(set(families))
+        if isinstance(out.get("planes"), list) and "DATA" not in out["planes"]:
+            families = []
+        out["families"] = families
+    return out
+
+
 def validate_semantic_v3_payload(payload: Any, *,
                                  allowed_families: tuple,
                                  attachment_present: bool
                                  ) -> SemanticRouteDecisionV3:
     """Strict v3 validation against the REQUEST's catalog (Spec 050 D-6)
     and the ``attachment_referenced`` closure."""
-    decision = SemanticRouteDecisionV3.model_validate(payload)
+    decision = SemanticRouteDecisionV3.model_validate(
+        normalize_v3_reply(payload))
     unknown = set(decision.families) - set(allowed_families)
     if unknown:
         raise ValueError("family not in the request catalog")
@@ -476,6 +503,7 @@ Rules:
 - A question about Retriva itself (how to use Retriva or its CRM Assistant, its screens, switches, workflows, statuses, terms or settings, and what it can or cannot do) is answered from the product documentation, which is always among the knowledge bases: answer planes ["KB"], even when a capability card names the same subject (for example "How does the ACP qualification process work?" asks how the product works, not for records).
 - Set clarify=true only for a genuine ambiguity between planes or entities (AMBIGUOUS_PLANE, AMBIGUOUS_ENTITY), a write request without a target (WRITE_WITHOUT_TARGET), a request outside every capability and knowledge base such as weather or records with no tool (OUT_OF_SCOPE), or an output format no tool offers (UNSUPPORTED_FORMAT). With clarify=false, clarify_reason is null.
 - families lists the capability families of the DATA plane the answer needs (zero to three, sorted), drawn only from {families}. families is empty unless planes contains "DATA"; an empty list with "DATA" means any read family.
+- Format: write planes and families in alphabetical order, each value once ("DATA" before "KB"); when planes does not contain "DATA", families must be [].
 - write_requested is true when the user asks to run any workflow operation: create, change, approve, commit, import, mark, delete, propose, draft, submit, review, analyze or stage, qualify, or generate something. It never makes a write possible; it only describes the message.
 - attachment_referenced is true only when the message is about the attached file ("the companies in the attached file", "this list", "these companies" right after an upload), or about something derived from it in this session (its staged import batch, its qualification run, its analysis: "commit the import", "approve the batch"), or uses a pointing plural ("these", "questi") while attachment_present is true. It must be false when attachment_present is false. A question about other records or documents in the same chat is not about the file.
 - Negated or hypothetical questions are classified by what they ask to read. The hint writes_allowed=false means "this turn may not write", never "this turn is about documentation".
@@ -606,4 +634,4 @@ def attempt_limits(target, request) -> tuple:
 def validate_semantic_v3_shape(payload: Any) -> "SemanticRouteDecisionV3":
     """Provider-side shape check; the endpoint re-validates against the
     request catalog with :func:`validate_semantic_v3_payload`."""
-    return SemanticRouteDecisionV3.model_validate(payload)
+    return SemanticRouteDecisionV3.model_validate(normalize_v3_reply(payload))
