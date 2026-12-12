@@ -31,3 +31,5 @@ boto3>=1.35.72
 # same client library the Pro extensions already use; imported
 # lazily so non-database code paths never pay for it.
 psycopg2-binary>=2.9.9
+# Spec 053: structure checks of assistant-written read-only queries.
+sqlglot>=30.40,<31

@@ -5280,6 +5280,61 @@ paths:
         '409': {description: preview_hash_mismatch, change_set_expired, change_set_not_open or target_confirmation_required (with item_ids)}
         '422': {description: unknown_items}
 
+  # Spec 053 (ADR-052): read-only data views for the assistant. Internal,
+  # called by the gateway; every route answers 404 unless
+  # DATA_QUERY_ENABLED. The acting person comes from X-Retriva-User (401
+  # principal_required without it). Pack contract:
+  # specs/053-generic-data-views-and-workspace/openapi.yaml.
+  /api/v2/data/status:
+    get:
+      tags: [data]
+      summary: Catalog validation status (which views were excluded, and why)
+      operationId: data_status
+      responses:
+        '200': {description: Reader configured, validation outcome, invalid views with reasons}
+  /api/v2/data/views:
+    get:
+      tags: [data]
+      summary: Catalog views the principal may read, with the catalog digest
+      operationId: list_data_views
+      responses:
+        '200': {description: View summaries and catalog_digest}
+  /api/v2/data/views/{name}:
+    get:
+      tags: [data]
+      summary: One view's declaration (columns, keys, examples)
+      operationId: describe_data_view
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: The view declaration}
+        '400': {description: UNKNOWN_VIEW (with suggestions)}
+        '403': {description: VIEW_NOT_PERMITTED}
+  /api/v2/data/query:
+    post:
+      tags: [data]
+      summary: Run one read-only SELECT over catalog views (audited, capped)
+      operationId: run_data_query
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [sql]
+              properties:
+                sql: {type: string, maxLength: 20000}
+                purpose: {type: string, maxLength: 200}
+                save_as: {type: string, pattern: '^[A-Za-z0-9._-]{1,80}\.csv$'}
+                session_id: {type: string, minLength: 1, maxLength: 128}
+      responses:
+        '200': {description: Columns, rows, truncated flag, query_id, saved_attachment_id}
+        '400': {description: SYNTAX_ERROR, UNKNOWN_VIEW, UNKNOWN_COLUMN, FUNCTION_NOT_ALLOWED, NOT_A_SELECT, INVALID_SAVE_NAME or QUERY_FAILED}
+        '403': {description: VIEW_NOT_PERMITTED}
+        '408': {description: TIMEOUT}
+        '503': {description: UNAVAILABLE (reader not configured or audit not recordable)}
+
 components:
   schemas:
     # --- Ingestion Schemas ---

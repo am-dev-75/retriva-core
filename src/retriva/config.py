@@ -333,6 +333,17 @@ class Settings(BaseSettings):
     # every permission, "<module>:*" a whole module.
     change_sets_default_permissions: str = "*"
 
+    # ── Data views and read-only queries (Spec 053; ADR-052) ─────────────
+    # When False (default), the /api/v2/data routes answer 404 and no
+    # query runs.  The query role also needs RETRIVA_PG_AGENT_READER_
+    # PASSWORD(_FILE); without it the routes answer UNAVAILABLE.  View
+    # read permissions use the Spec 052 default role above.
+    data_query_enabled: bool = False
+    data_query_statement_timeout_ms: int = 5000
+    data_query_row_cap: int = 200
+    data_query_byte_cap: int = 32 * 1024
+    data_query_save_row_cap: int = 50_000
+
     # ── GraphRAG ─────────────────────────────────────────────────────────
     # When False (default), graph indexing and graph retrieval are completely
     # disabled and the system behaves exactly as before.
