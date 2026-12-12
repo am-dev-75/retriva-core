@@ -160,6 +160,155 @@ passed 2026-12-12); Phases 3 and 4 are open.
 - 3.6 Isolation and limit tests A-21 to A-25, A-29; functional tests
   A-26 to A-28, A-30, A-31; scenario S-4 (A-32); gate record.
 
+### Gate 3 evidence (2026-12-12): PASSED
+
+- Core implementation (retriva-core):
+  - `1a32e71be62a6c4351227530bcc154e990c76f08`: 3.1, the
+    `retriva-workspace` image (nsjail 3.4, pinned libraries, kafel
+    policy, runtime digest) and the runner;
+  - `fd55d63b619725d9d53c7124718a6ba22f2d7db8`: 3.2, the workspace
+    service, `POST /api/v2/workspace/runs`, `core.data_access` V002
+    `workspace_runs`, settings;
+  - `b6efe4a1efc4bf2140ca14af5ec7b5480f9ad1bd`: 3.2, the run response
+    names each input's `/in` path;
+  - `6952d81e7d8624cdf9630b918028f29ee748b890`: 3.3, `origin` and the
+    derived-attachment fields in the attachment API;
+  - `17f88b0473e8891ef3145925d13d91bb02648c98`: 3.5, the
+    session-scoped attachment download route.
+- Gateway implementation (retriva-gateway):
+  - `1992026f1c82115d04c8cc68d2701f138195cb5a`: 3.4, `run_workspace`,
+    budget, prompt block, derived files across turns, `/in` paths;
+  - `82c41e8d12662f9a9b3a0158fc57e4fd576c5de6`: 3.5, the download
+    proxy;
+  - `c8702bdee0377f9f3e844362ea708e97ae4ac14a`: the S-4 harness and
+    recorder, and the no-attachment context line;
+  - `fec184da0d4af46467a008b9b34ac3897c18bc1f`: the S-4 recording.
+- WebUI implementation: `a67fd7ee88e02b6e4b8ce8d727d1357b94be7df3`
+  (retriva-webui, 3.5, the derived-files panel).
+- CRM test: `ad8b9198ebe2b7ca26d57642bca9fdc92418f2a7`
+  (retriva-crm-assistant, A-27).
+- Core `tests/test_workspace_isolation.py` (against the real image): 10
+  passed.
+  - A-21: the code finds only a loopback interface, which is down;
+    connections fail and DNS fails.
+  - A-22: the runner, `/work`, `/etc`, `/proc`, `/root`, `/home`, `/var`
+    and `/sys` are not visible. `/in`, `/code` and the image are not
+    writable. The environment holds eight fixed variables. The code
+    runs as uid 65534.
+  - A-23: wall time, CPU, memory, processes and output each stop a run
+    with the limit named, and no output is returned.
+  - A-24: a marker file and a background process do not survive into
+    the next run.
+  - A-29: the runner is reachable on its internal network only, and has
+    no egress.
+- Core `tests/test_workspace_runner.py`: 30 passed. It covers the
+  request checks, the exact mount set, the limit flags, the outcome
+  classification and the output collection.
+- Core `tests/test_workspace_service.py` (real PostgreSQL and attachment
+  store): 20 passed.
+  - A-25: another session's input is refused before anything is
+    recorded or sent.
+  - A-26: outputs become DERIVED attachments with complete provenance,
+    and undeclared files are ignored.
+  - A-28: one row per run, without stdout or stderr, under forced RLS.
+  - A limit hit registers nothing.
+  - A-31: an unreachable runner gives UNAVAILABLE, and the run is
+    recorded.
+  - Core side of A-30: the route answers 404 when disabled.
+  - End to end: a real run produces a workbook from a CSV.
+- Core `tests/test_session_attachment_origin.py`: 5 passed. It covers
+  the API derived fields and the session-scoped download.
+- CRM `tests/test_workspace_derived_import.py`: 1 passed (A-27).
+  - A workbook cleaned in the real runner is accepted byte for byte by
+    `analyze_company_import`, with profile ERP_CUSTOMER_EXPORT_V1 and
+    one row fewer.
+  - The batch's `source_attachment_id`, session and file hash point at
+    the derived file.
+  - The file's provenance resolves to the upload, the code hash and
+    its `workspace_runs` row.
+- Gateway `tests/test_workspace_tools.py`: 30 passed.
+  - Effect SESSION_ARTIFACT: the tool is absent at NONE and PURE_READ.
+  - The Gateway side of A-25, and the output-name checks.
+  - The fifth run in a turn gets BUDGET_EXHAUSTED.
+  - Program output stays tool data, through the real loop.
+  - A-30: with the flag off, the registry fingerprint, cards digest and
+    prompt equal the pinned baseline; with it on, the cards and v3
+    catalog are unchanged.
+  - A-31: with the runner down, the answer continues.
+  - Derived files carry across turns, and the download proxy works.
+- Gateway `tests/eval/test_workspace_scenario.py`: 5 passed (A-32).
+  - The recording `s4-38d59eab3e1d-f2747da68e34.jsonl` has 6 model
+    calls, made with anthropic/claude-sonnet-5.5 through Core, with
+    the workspace in the real runner.
+  - The model described the views, found the last batch, saved its
+    rows with `save_as` and ran a pandas program that keeps the last
+    row per VAT number (8 → 6 rows). It then called
+    `analyze_company_import` on the derived workbook.
+  - The replay re-executes the recorded code in the runner and matches
+    the calls, queries, runs, analyzed rows and answer. No write tool
+    was attempted.
+- WebUI `DerivedFilesPanel.test.tsx`: 4 passed.
+- **Gateway suite:** 1797 passed, 8 skipped, 3 failed (the known
+  baseline failures).
+- **CRM suite:** 2486 passed, 12 skipped, 2 failed (the two
+  pre-existing failures).
+- **Core suite:** 1496 passed, 23 failed, 13 errors. This is the same
+  count as the clean-HEAD baseline recorded at Gate 1, and none of
+  the failures are in the files of this phase.
+- **WebUI suite:** 149 passed, 5 failed. The failures are in
+  formatting, IngestionLanding and status-mapper, and they also fail
+  on the clean HEAD.
+- **Deviation recorded (§7.3, container seccomp):** Docker's default
+  seccomp profile blocks the clone flags nsjail needs, so the runner
+  container runs with `seccomp=unconfined`.
+  - The container still runs as uid 10001 with `cap-drop ALL`,
+    `no-new-privileges` and a read-only root.
+  - The jailed code gets nsjail's own kafel policy.
+  - Phase 4 proposes a dedicated Docker seccomp profile.
+- **Deviation recorded (A-21):** "finds no interface" holds in
+  practice. A loopback interface exists but is down, and there is no
+  route.
+- **Deviation recorded (§7.3, limits):** the host uses cgroup v1, so
+  the limits are rlimits (address space, CPU, processes, file size,
+  open files), the wall-time limit and tmpfs sizes.
+  - The CPU limit kills with SIGKILL, because the soft and hard limits
+    are equal. A kill before the wall time is named `cpu_time`.
+- **Deviation recorded (packaging):** Debian 13 has no nsjail package.
+  nsjail 3.4 is built from source in the image.
+- **Deviation recorded (outputs):** output files are .xlsx, .csv, .txt
+  or .md, which are the session attachment types. Charts cannot be
+  saved as PNG.
+- **Deviation recorded (contract):**
+  - `session_id` is in the run body, as for the data routes (Gate 1).
+  - `INVALID_REQUEST` covers a malformed code or inputs field.
+  - The status is SUCCEEDED, FAILED or TIMED_OUT with the limit named,
+    as in architecture §4. `LIMIT_EXCEEDED` is not used.
+  - The response adds `inputs` (the `/in` names) and, when they
+    apply, `missing_outputs` and `rejected_outputs`.
+- **Addition recorded (3.5):** a session-scoped attachment download
+  route in Core and the Gateway. Derived files had no other way out
+  of Core.
+- **Decision recorded:**
+  - When the data tools or the workspace are on, each turn adds the
+    session's DERIVED files to the allowed attachments.
+  - With the workspace on, the trusted context names each allowed
+    file's `/in` path.
+  - With both `query_data` and `run_workspace` registered, the
+    no-attachment line points to `save_as`. The first S-4 attempt
+    showed the model asking for an upload instead.
+- **Decision recorded:** runs are serialized in the runner (one at a
+  time).
+- **Decision recorded (S-4):** `analyze_company_import` is a stub in
+  the scenario, because the real analyzer's acceptance of a derived
+  workbook is A-27. A replay needs Docker and the image.
+- **Pending for Phase 4:** A-29 is tested on a Docker internal network
+  created by the test. The same check on the deployment network
+  belongs to the compose service (4.1, 4.4).
+- Environment:
+  - the image is built locally as `retriva-workspace:dev`;
+  - openpyxl 3.1.5 is installed in the Gateway's virtual environment
+    (declared as an eval/dev dependency).
+
 ## Phase 4 — Deployment
 
 - 4.1 Compose service, internal network, credential, `.env.example`.
