@@ -50,6 +50,27 @@ MONITOR_OWNER_ROLE = "retriva_monitor_owner"
 _MONITOR_OWNER_FLAGS = ("NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE "
                         "NOREPLICATION NOBYPASSRLS")
 
+#: Spec 053 / ADR-052: non-login owner of every catalog view.  Views
+#: are owner-rights views, so the base tables are read as this role;
+#: it must never bypass RLS and holds only column-level SELECT grants
+#: given by the module migrations.
+VIEWS_OWNER_ROLE = "retriva_views_owner"
+
+#: Spec 053: non-login group that receives ``USAGE`` on the view
+#: schemas and ``SELECT`` on the catalog views (module migrations grant
+#: to it, so they never depend on the optional login role existing).
+AGENT_VIEWS_READ_ROLE = "retriva_agent_views_read"
+
+#: Spec 053 architecture §2.1: role-level defaults of the assistant's
+#: login reader.  The query service also sets the transaction read-only
+#: and its own statement timeout; these are the backstop.
+_AGENT_READER_SETTINGS = (
+    ("default_transaction_read_only", "on"),
+    ("statement_timeout", "5s"),
+    ("idle_in_transaction_session_timeout", "10s"),
+)
+_AGENT_READER_CONNECTION_LIMIT = 4
+
 
 @dataclass(frozen=True)
 class RoleSpec:
@@ -180,6 +201,73 @@ def provision_monitor_owner(conn, migrator_role: str,
     return "existing" if exists else "created"
 
 
+def provision_nologin_role(conn, role_name: str, *,
+                           member_role: Optional[str] = None) -> str:
+    """Provision a non-login, non-elevated role (Spec 053): created with
+    the exact NOLOGIN posture when missing, accepted only when an
+    existing role has exactly that posture (never redefined).  When
+    ``member_role`` is given it is granted membership (the migrator, so
+    it can ``SET ROLE`` / ``ALTER … OWNER TO`` the role).  Returns
+    ``"created"`` or ``"existing"``."""
+    exists = _role_exists(conn, role_name)
+    if exists:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT rolcanlogin, rolsuper, rolcreaterole, "
+                "rolcreatedb, rolreplication, rolbypassrls "
+                "FROM pg_roles WHERE rolname = %s", (role_name,))
+            row = cur.fetchone()
+        if tuple(bool(value) for value in row) != (False,) * 6:
+            raise RuntimeError(
+                f"role '{role_name}' already exists with a divergent "
+                "posture (expected NOLOGIN NOSUPERUSER NOCREATEDB "
+                "NOCREATEROLE NOREPLICATION NOBYPASSRLS); refusing to "
+                "manage it")
+    else:
+        with conn.cursor() as cur:
+            cur.execute(
+                sql.SQL("CREATE ROLE {} " + _MONITOR_OWNER_FLAGS).format(
+                    sql.Identifier(role_name)))
+    if member_role:
+        with conn.cursor() as cur:
+            cur.execute(
+                sql.SQL("GRANT {} TO {}").format(
+                    sql.Identifier(role_name), sql.Identifier(member_role)))
+    _log.info("non-login role provisioned: role=%s state=%s",
+              role_name, "existing" if exists else "created")
+    return "existing" if exists else "created"
+
+
+def provision_agent_reader(conn, settings) -> str:
+    """Provision the assistant's read-only login role (Spec 053 §6,
+    architecture §2.1) when its password is configured.  The role gets
+    no table privilege here: it only joins the
+    ``retriva_agent_views_read`` group, to which module migrations grant
+    the catalog views.  Role-level defaults make every session read-only
+    with short timeouts.  Returns ``"created"``, ``"updated"`` or
+    ``"skipped"`` (no password configured: the capability is off)."""
+    role = settings.agent_reader_user
+    if not settings.has_password("agent_reader"):
+        _log.info("agent reader role not provisioned (no password "
+                  "configured; Spec 053 query capability off)")
+        return "skipped"
+    summary = provision_roles(conn, [RoleSpec(
+        role_name=role,
+        password=settings.resolved_password("agent_reader"),
+        password_env=_password_env_names("agent_reader"))])
+    ident = sql.Identifier(role)
+    with conn.cursor() as cur:
+        cur.execute(sql.SQL(
+            "ALTER ROLE {} NOBYPASSRLS CONNECTION LIMIT {}").format(
+                ident, sql.Literal(_AGENT_READER_CONNECTION_LIMIT)))
+        for name, value in _AGENT_READER_SETTINGS:
+            cur.execute(sql.SQL("ALTER ROLE {} SET {} = {}").format(
+                ident, sql.Identifier(name), sql.Literal(value)))
+        cur.execute(sql.SQL("GRANT {} TO {}").format(
+            sql.Identifier(AGENT_VIEWS_READ_ROLE), ident))
+    return "created" if role in summary.get("created", []) else "updated"
+
+
 def restrict_database_create(conn, database: str,
                              migrator_role: str) -> None:
     """Only the migrator may create schemas in the application
@@ -230,6 +318,15 @@ def bootstrap_platform(settings) -> Dict:
         summary = provision_roles(conn, specs)
         summary["monitor_owner"] = provision_monitor_owner(
             conn, settings.migrator_user)
+        # Spec 053: the catalog-view owner (the migrator can hand views
+        # to it) and the view-read group always exist, so module
+        # migrations can grant to them whether or not the optional
+        # login reader is configured.
+        summary["views_owner"] = provision_nologin_role(
+            conn, VIEWS_OWNER_ROLE, member_role=settings.migrator_user)
+        summary["agent_views_read"] = provision_nologin_role(
+            conn, AGENT_VIEWS_READ_ROLE)
+        summary["agent_reader"] = provision_agent_reader(conn, settings)
         restrict_database_create(
             conn, settings.database, settings.migrator_user)
     finally:

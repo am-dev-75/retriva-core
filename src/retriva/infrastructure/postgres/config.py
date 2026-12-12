@@ -94,6 +94,10 @@ class PostgresPlatformSettings(BaseSettings):
     admin_user: str = "retriva_admin"
     migrator_user: str = ROLE_MIGRATOR
     core_user: str = ROLE_CORE
+    #: Spec 053: the assistant's read-only query role.  Provisioned
+    #: only when its password is configured (the capability is
+    #: optional and off by default).
+    agent_reader_user: str = "retriva_agent_reader"
 
     # --- Credentials (env value or *_FILE secret indirection) ----------
     admin_password: SecretStr = SecretStr("")
@@ -102,6 +106,8 @@ class PostgresPlatformSettings(BaseSettings):
     migrator_password_file: str = ""
     core_password: SecretStr = SecretStr("")
     core_password_file: str = ""
+    agent_reader_password: SecretStr = SecretStr("")
+    agent_reader_password_file: str = ""
 
     # --- Pool bounds (synchronous psycopg2 stack) ----------------------
     pool_min_size: int = 1
