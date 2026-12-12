@@ -1,8 +1,10 @@
 # Spec 054 — Clear Import Review and Organization Edits from Chat
 
 Spec pack: `054-clear-import-review-and-organization-edits`
-Status: **PROPOSED** (2026-12-12). Implementation is NOT AUTHORIZED
-until the owner accepts this spec (Constitution §42).
+Status: **ACCEPTED** by the owner on 2026-12-12, with every open point
+in §10 (OP-1 to OP-5) at its proposed default. Implementation is
+authorized through the phases in §9; Phase 4 (rollout on `cust_0007`)
+remains owner-reserved.
 Number: 054 (project-wide specification sequence; allocated 2026-12-12
 in `retriva-core/docs/governance/spec-adr-registry.yaml` before first
 presentation, Constitution §43)
