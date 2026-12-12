@@ -95,3 +95,23 @@ Entry: Phase 5 exit.
       no-Qdrant, no-provider-default checks.
 - [ ] 6.5 Owner walkthrough and operational acceptance.
 Exit gate: milestone closure; production rollout is separate.  Stop.
+
+## Revision 2 additions (2026-12-12, PROPOSED; not authorized)
+- [ ] R2.1 (Phase 2) Conversation id as the session key for
+      attachments, change sets, workflow context and routing record
+      (API side, R2-6).
+- [ ] R2.2 (Phase 2) Single-user development profile and its start-up
+      check and readiness entry (R2-7).
+- [ ] R2.3 (Phase 4) Routing reads the current message only; history
+      gives the v3 router categorical previous planes/families (R2-1,
+      R2-2).
+- [ ] R2.4 (Phase 4) No chat text commits; legacy confirmations only for
+      unmigrated tools (R2-3).
+- [ ] R2.5 (Phase 4) Typed `refs` with the closed vocabulary, store-time
+      validation and use-time re-checks (R2-4).
+- [ ] R2.6 (Phase 4) Query and workspace summaries without result data
+      (R2-5).
+- [ ] R2.7 (Phase 5) WebUI sends the conversation id on every turn;
+      resume shows attachments, expired attachments and the pending
+      change set (R2-6).
+- [ ] R2.8 Acceptance 80–93.

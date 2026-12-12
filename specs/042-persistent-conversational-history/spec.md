@@ -1,7 +1,9 @@
 # Spec 042 — Persistent Conversational History for Retriva Chat Sessions
 
-Status: **ACCEPTED BY DELEGATION** — 2026-11-12
+Status: **ACCEPTED BY DELEGATION** — 2026-11-12 (Revision 1);
+**Revision 2 PROPOSED** — 2026-12-12 (§29), owner acceptance reserved
 Revision 1: 2026-11-11 (CHANGES_REQUESTED); accepted by delegation 2026-11-12
+Revision 2: 2026-12-12, alignment with Specs 050, 052 and 053 (§29)
 Number: 042 (project-wide specification sequence; unchanged)
 Repository: `retriva-core` (primary platform ownership)
 Companion ADR: `retriva-core/docs/adr/adr-046-persistent-conversational-history.md`
@@ -614,7 +616,7 @@ entry/exit gates and stops before the next.  Details in `plan.md` and
 ## 27. Acceptance
 
 `acceptance.md` contains the original 54 deterministic requirements plus
-25 revision-specific requirements (total 79), the five explicit
+25 revision-specific requirements (total 79; Revision 2 adds 80–93, §K), the five explicit
 assistant-claim cases, and the isolated operational acceptance plan.
 All use scratch PostgreSQL and synthetic conversations; no production
 transcript, tenant value, secret, provider call, or Qdrant write is
@@ -626,3 +628,112 @@ Code, migrations, repositories, conversation tables, APIs, prompt
 wiring, runtime changes, retention jobs, deployment, production data,
 provider calls, Qdrant writes, browser persistence, sharing, legal
 hold, and any change to routing/confirmation guards.
+
+## 29. Revision 2 (2026-12-12, PROPOSED)
+
+### 29.1 Why
+
+Revision 1 was accepted before three packs that change what a turn is:
+Spec 050 (plane routing, admission levels, plane memory), Spec 052
+(every write is a proposal committed by a person) and Spec 053
+(PROPOSED: generic queries over declared views, a session workspace,
+derived attachments). Revision 1 names none of them.
+
+On 2026-12-11 the owner hit the gap directly: after an import analysis,
+"show me the row matching an existing company" was answered with "no
+import batch exists in this session", because the agent loop receives
+no history and the §12 allow-list cannot name an import batch. Owner
+direction, same day: *"The UX has to be like chatting with a modern
+conversational agent."*
+
+Revision 2 aligns the pack with those three packs. Every Revision 1
+decision (D-1..D-20) and section stays in force except where an item
+below amends it. ADR-046 is unchanged: the items below refine
+specification detail inside its decisions. Implementation of the pack
+remains NOT AUTHORIZED until the owner accepts this revision and
+dispatches it (Constitution §42).
+
+### 29.2 Amendments
+
+**R2-1 Routing reads the current message only** (amends §12, §23).
+The deterministic engine, the Spec 050 safety verdict, plane
+resolution and the admission level are computed from the current
+message and the trusted request context, never from history. History
+may reach the v3 router only as the categorical `previous_planes` and
+`previous_families` of the last served turn (R2-2). History never
+widens an admission level, never satisfies a veto and never supplies an
+attachment reference.
+
+**R2-2 Plane memory is superseded.** Spec 050's in-process plane
+memory (§11.1 there, described as the degraded mode before this pack)
+is replaced in persistent mode by the served planes and families stored
+as categorical metadata with each assistant turn. In stateless mode
+the in-process plane memory remains as today.
+
+**R2-3 Change sets** (amends §12). No chat text commits a change.
+"Yes", "commit it" or "do that again" yields at most a new proposal or a
+pointer to the pending-changes panel (Spec 052). §12's "bare yes follows
+only the accepted typed confirmation mechanism" applies only to tools
+not yet migrated to change sets, and lapses for each tool as it
+migrates. Proposals created in a turn are recorded as references
+(R2-4), so a later turn can talk about them.
+
+**R2-4 Typed references replace the narrow allow-list** (amends §12).
+Each stored tool summary keeps `tool_name`, `call_id`, `status`,
+`error_code` and `count`, and adds `refs`: at most 20 `{type, id}`
+pairs. `type` comes from a closed vocabulary:
+
+`organization`, `import_batch`, `import_row`, `campaign`,
+`campaign_history_batch`, `change_set`, `change_set_item`,
+`acp_version`, `cohort_version`, `enrichment_job`, `attachment`,
+`artifact`, `query`, `workspace_run`, `job`.
+
+The server validates each reference when it stores it (it exists and
+belongs to the tenant and the conversation's principal) and checks it
+again when a later turn uses it; a stale reference fails safely (§23).
+The 16 KiB / 4 KiB limits of §12 stay. A module adds a type by
+declaration under the ADR-052 module contract; the vocabulary is
+closed per release.
+
+**R2-5 Query and workspace results** (Spec 053). A stored `query_data`
+summary holds the `query` reference, the views read, `row_count` and
+`truncated`, never result rows. A stored `run_workspace` summary holds
+the `workspace_run` reference, status and the derived `attachment`
+references, never code output or file content. A follow-up that needs
+the data queries again. The model context may carry one digest line per
+call within the D-7 budget.
+
+**R2-6 One session key.** The conversation id is the session id for
+attachments, derived attachments, change sets, workflow context and the
+Spec 050 routing record. The WebUI sends it on every turn. Resuming a
+conversation therefore resumes its pending change set and its
+attachments. An attachment past its lifetime is shown as expired in the
+transcript, and a reference to it fails safely.
+
+**R2-7 Single-user development profile** (makes D-18 concrete).
+`CHAT_HISTORY_DEV_SINGLE_USER` (default `false`) with
+`CHAT_HISTORY_DEV_PRINCIPAL` (default `local-owner`) enables persistent
+mode when `RETRIVA_AUTH_PROVIDER=none`. Start-up refuses it unless the
+deployment is explicitly marked as development (the marker setting is
+fixed in Phase 2). Readiness reports the profile. This is the profile
+for `cust_0007`, which the owner designated a single-user development
+and test environment on 2026-12-07.
+
+**R2-8 Window and budget unchanged.** D-6 (12 messages) and D-7 stay.
+Tool summaries with references count toward the token budget, not the
+message window.
+
+**R2-9 Phases.** The phases of §26 stay. Phase 2 adds R2-6 (API side)
+and R2-7; Phase 4 adds R2-1 to R2-5; Phase 5 adds R2-6 (WebUI side).
+Spec 053 does not depend on this pack and can proceed in parallel.
+
+### 29.3 Open points (proposed defaults)
+
+| # | Question | Proposed default |
+|---|---|---|
+| R2-OP-1 | Reference vocabulary | the list in R2-4 |
+| R2-OP-2 | History hints to the v3 router | categorical previous planes and families only (R2-1, R2-2) |
+| R2-OP-3 | Development profile settings | the names in R2-7 |
+| R2-OP-4 | Pending proposals on resume | shown in the panel as today; the assistant can list them on request |
+
+Acceptance criteria 80–93: `acceptance.md` §K.

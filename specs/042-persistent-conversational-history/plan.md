@@ -144,3 +144,10 @@ latency, token-budget pressure, provider data-use/residency,
 migration/dual-write consistency, streaming partials, backup/restore
 deletion lag, licensing, and operator migration.  Mitigations are in
 `architecture.md` §15 and `acceptance.md`.
+
+## Revision 2 (2026-12-12, PROPOSED)
+
+Spec §29 adds work to existing phases without adding a phase: Phase 2
+takes R2-6 (API side) and R2-7; Phase 4 takes R2-1 to R2-5; Phase 5
+takes R2-6 (WebUI side). Tasks R2.1–R2.8 in `tasks.md`; acceptance
+80–93 in `acceptance.md` §K. The gates are unchanged.

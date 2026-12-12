@@ -170,6 +170,50 @@ assistant-claim cases (H) are added.
 
 Production rollout is a separate operator-controlled task.
 
+## K. Revision 2 requirements (2026-12-12, PROPOSED)
+
+80. **(R2-1)** For a fixed current message, the safety verdict, plane
+    resolution and admission level are identical with empty history and
+    with any history, including histories that contain write verbs,
+    confirmations, negations removed, quoted commands and attachment
+    references.
+81. **(R2-1)** A history turn naming an attachment does not make the
+    current turn an attachment turn.
+82. **(R2-2)** In persistent mode the v3 router receives
+    `previous_planes` / `previous_families` from the last stored
+    assistant turn and nothing else from history; in stateless mode the
+    in-process plane memory behaves as before.
+83. **(R2-3)** "Yes", "commit it", "do that again" and "go ahead" after a
+    turn that created a proposal never commit; at most they create a new
+    proposal or point to the pending-changes panel.
+84. **(R2-3)** For a tool not yet migrated to change sets, the legacy
+    typed confirmation still decides, exactly as before Revision 2.
+85. **(R2-4)** A stored summary with a `refs` type outside the vocabulary,
+    more than 20 refs, or a ref to another tenant's or principal's
+    resource is rejected at store time.
+86. **(R2-4)** A ref that became stale (deleted batch, expired attachment,
+    committed or expired change set) fails safely when a later turn uses
+    it, with a typed error and no fallback.
+87. **(R2-4)** Scenario of 2026-12-11: after `analyze_company_import`,
+    "show me the row matching an existing company" resolves the batch
+    from the stored `import_batch` ref without the user repeating its
+    id (recorded model fixture).
+88. **(R2-5)** No stored summary of `query_data` contains result values;
+    no stored summary of `run_workspace` contains stdout, stderr or file
+    content.
+89. **(R2-6)** Attachments, change sets and the routing record of a turn
+    carry the conversation id as session id; resuming a conversation
+    lists its attachments and its pending change set.
+90. **(R2-6)** An expired attachment appears as expired in the transcript
+    and cannot be used by a tool.
+91. **(R2-7)** With `RETRIVA_AUTH_PROVIDER=none` persistent mode fails
+    closed unless `CHAT_HISTORY_DEV_SINGLE_USER=true` and the
+    development marker are both set; readiness reports the profile.
+92. **(R2-7)** Start-up refuses the development profile when the
+    development marker is absent.
+93. **(R2-8)** Tool summaries count toward the D-7 token budget and not
+    toward the 12-message window.
+
 ## J. Owner acceptance
 
 The owner must review this revised pack and ADR-046 and record exactly

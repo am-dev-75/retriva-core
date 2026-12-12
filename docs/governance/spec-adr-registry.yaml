@@ -642,7 +642,15 @@ specifications:
       PASS verification and passing governance tests; implementation
       remains NOT AUTHORIZED and awaits an explicit owner
       implementation dispatch; auditable and reversible in-workspace;
-      no deployment or provider call is performed
+      no deployment or provider call is performed.
+      REVISION 2 PROPOSED on 2026-12-12 (spec §29, acceptance 80-93,
+      tasks R2.1-R2.8), owner acceptance reserved: aligns the pack with
+      Specs 050, 052 and 053 (routing reads the current message only,
+      plane memory superseded in persistent mode, no chat text commits,
+      typed refs with a closed vocabulary replacing the narrow
+      allow-list, no query or workspace result data in history, the
+      conversation id as the single session key, a concrete
+      single-user development profile for D-18); ADR-046 unchanged
 
   - number: "043"
     title: >-
