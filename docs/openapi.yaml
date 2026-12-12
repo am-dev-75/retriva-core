@@ -4932,6 +4932,37 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
 
+  /api/v2/sessions/{session_id}/attachments/{attachment_id}/content:
+    get:
+      tags:
+      - v2-sessions
+      summary: Download Attachment
+      description: Spec 053 section 7.5. The stored file of an upload or a derived file, session-scoped.
+      operationId: download_attachment_api_v2_sessions__session_id__attachments__attachment_id__content_get
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Session Id
+      - name: attachment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Attachment Id
+      responses:
+        '200':
+          description: The file, with its media type
+        '404':
+          description: Not an attachment of this session
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v2/sessions/{session_id}/artifacts/{artifact_id}/content:
     get:
       tags:

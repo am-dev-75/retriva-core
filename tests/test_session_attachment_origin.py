@@ -100,3 +100,27 @@ def test_api_record_exposes_the_derived_fields():
     query = _attachment_to_response(_record(origin="DERIVED", provenance={
         "kind": "query", "query_id": "q_" + "6" * 32, "derived_from": []}))
     assert query["query_id"] == "q_" + "6" * 32
+
+
+def test_download_route_is_session_scoped(fresh_store, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from retriva.ingestion_api.routers.v2_sessions import router
+    from retriva.session.attachments import AttachmentService
+    monkeypatch.setattr(AttachmentService, "_select_parser",
+                        staticmethod(lambda media, ext: "parser:test"))
+    rec = AttachmentService().upload(
+        session_id="sess-1", filename='clean "v2".csv',
+        media_type="text/csv", content=b"a,b\n1,2\n", owner="user-1",
+        origin="DERIVED", provenance={"kind": "workspace"})
+    app = FastAPI()
+    app.include_router(router)
+    client = TestClient(app)
+    base = "/api/v2/sessions/{}/attachments/" + rec.attachment_id
+    ok = client.get(base.format("sess-1") + "/content")
+    assert ok.status_code == 200 and ok.content == b"a,b\n1,2\n"
+    assert ok.headers["content-type"].startswith("text/csv")
+    assert ok.headers["content-disposition"] == \
+        'attachment; filename="clean _v2_.csv"'
+    assert client.get(base.format("sess-2") + "/content").status_code == 404

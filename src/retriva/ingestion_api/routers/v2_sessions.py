@@ -25,6 +25,7 @@ Routes:
 - GET    /api/v2/sessions/{session_id}/attachments/{aid}    (metadata)
 - POST   /api/v2/sessions/{session_id}/attachments/{aid}/parse  (parse)
 - GET    /api/v2/sessions/{session_id}/attachments/{aid}/parsed (get parsed repr)
+- GET    /api/v2/sessions/{session_id}/attachments/{aid}/content (download)
 - DELETE /api/v2/sessions/{session_id}/attachments/{aid}    (delete)
 - GET    /api/v2/sessions/{session_id}/artifacts            (list)
 - GET    /api/v2/sessions/{session_id}/artifacts/{art_id}   (metadata)
@@ -165,6 +166,26 @@ async def get_attachment(session_id: str, attachment_id: str):
     if rec is None:
         raise HTTPException(status_code=404, detail="Attachment not found")
     return _attachment_to_response(rec)
+
+
+@router.get("/{session_id}/attachments/{attachment_id}/content")
+async def download_attachment(session_id: str, attachment_id: str):
+    """Spec 053 §7.5: download a session file (an upload or a derived
+    file).  Session-scoped like every attachment route."""
+    service = AttachmentService()
+    rec = service.get(attachment_id, session_id)
+    if rec is None:
+        raise HTTPException(status_code=404, detail="Attachment not found")
+    path = service.file_path(rec)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Attachment file missing")
+    safe = "".join(c if c.isalnum() or c in "._- " else "_"
+                   for c in rec.original_filename)[:120] or "attachment"
+    return Response(
+        content=path.read_bytes(), media_type=rec.media_type,
+        headers={"Content-Disposition": f'attachment; filename="{safe}"',
+                 "X-Content-Type-Options": "nosniff"},
+    )
 
 
 @router.post("/{session_id}/attachments/{attachment_id}/parse")
