@@ -1014,6 +1014,27 @@ specifications:
       SESSION_ARTIFACT only, no new admission level; first views from the
       CRM Assistant (imports, companies, ACP); companion ADR-052
 
+  - number: "054"
+    title: >-
+      Clear import review and organization edits from chat
+    repository: retriva-core
+    path: specs/054-clear-import-review-and-organization-edits
+    status: proposed
+    allocated: "2026-12-12"
+    notes: >-
+      allocated in the single project-wide specification sequence per
+      Constitution v1.2 §43 before first presentation as PROPOSED;
+      verified next free number after Spec 053 by registry and
+      filesystem sweep across all repositories (no other 054-* spec
+      directory); owner acceptance reserved and implementation NOT
+      AUTHORIZED; from the owner request of 2026-12-12 after import
+      batch ibth_89f7ec1f4c1648f3: the import review page shows each
+      organization now and after commit in plain words, every proposal
+      on an existing organization can be rejected, and five CRM
+      change-set operations (add and retire alias, add and end role,
+      update descriptive fields) under one permission; no new ADR
+      (applies ADR-051 and ADR-052)
+
 adrs:
   - number: "001"
     title: Generic session attachment processing
