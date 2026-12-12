@@ -74,3 +74,29 @@ def test_existing_store_gains_columns_and_old_rows_read_as_upload(
     # A second start is a no-op (idempotent column addition).
     store_mod.SessionStore._instance = None
     store_mod.SessionStore()
+
+
+def test_api_record_exposes_the_derived_fields():
+    from retriva.ingestion_api.routers.v2_sessions import (
+        _attachment_to_response,
+    )
+    upload = _attachment_to_response(_record())
+    assert upload["origin"] == "UPLOAD"
+    assert not {"derived_from", "workspace_run_id", "query_id",
+                "code_sha256", "image_digest"} & set(upload)
+    prov = {"kind": "workspace", "workspace_run_id": "w_" + "2" * 32,
+            "derived_from": [{"attachment_id": "b" * 32,
+                              "sha256": "3" * 64}],
+            "code_sha256": "4" * 64, "image_digest": "5" * 64,
+            "internal": "not exposed"}
+    body = _attachment_to_response(_record(origin="DERIVED",
+                                           provenance=prov))
+    assert body["origin"] == "DERIVED"
+    assert {k: body[k] for k in ("workspace_run_id", "derived_from",
+                                 "code_sha256", "image_digest")} == {
+        k: prov[k] for k in ("workspace_run_id", "derived_from",
+                             "code_sha256", "image_digest")}
+    assert "internal" not in body and "query_id" not in body
+    query = _attachment_to_response(_record(origin="DERIVED", provenance={
+        "kind": "query", "query_id": "q_" + "6" * 32, "derived_from": []}))
+    assert query["query_id"] == "q_" + "6" * 32

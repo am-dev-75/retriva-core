@@ -79,7 +79,23 @@ def _attachment_to_response(rec: AttachmentRecord) -> dict:
         "parsed_element_count": rec.parsed_element_count,
         "parse_warnings": rec.parse_warnings,
         "failure_info": rec.failure_info,
+        # Spec 053 (additive): UPLOAD, or DERIVED with how it was made.
+        "origin": rec.origin or "UPLOAD",
+        **_derived_fields(rec.provenance),
     }
+
+
+#: The provenance keys the attachment record exposes (Spec 053
+#: DerivedAttachmentFields); absent keys are left out.
+_DERIVED_KEYS = ("derived_from", "workspace_run_id", "query_id",
+                 "code_sha256", "image_digest")
+
+
+def _derived_fields(provenance) -> dict:
+    if not isinstance(provenance, dict):
+        return {}
+    return {k: provenance[k] for k in _DERIVED_KEYS
+            if provenance.get(k) is not None}
 
 
 def _artifact_to_response(rec: SessionArtifactRecord) -> dict:
