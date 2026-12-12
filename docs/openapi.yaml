@@ -134,6 +134,28 @@ paths:
                         type: boolean
                       native_ingestion_available:
                         type: boolean
+                  data_capabilities:
+                    type: object
+                    description: >-
+                      Spec 053 additive readiness of the assistant's data
+                      capabilities.  Bounded: states, the number of valid
+                      data views and the names of views that failed
+                      validation.  Nothing is contacted while a capability
+                      is disabled.
+                    required: [data_query, workspace]
+                    properties:
+                      data_query:
+                        type: string
+                        enum: [enabled, disabled, degraded]
+                      workspace:
+                        type: string
+                        enum: [enabled, disabled, degraded]
+                      valid_views:
+                        type: integer
+                        nullable: true
+                      invalid_views:
+                        type: array
+                        items: { type: string }
 
   /api/v2/documents:
     get:

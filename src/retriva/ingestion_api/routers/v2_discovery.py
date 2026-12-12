@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from typing import Literal, Optional
+
 from fastapi import APIRouter
 from pydantic import BaseModel, model_validator
 from retriva.config import VERSION
@@ -37,12 +39,23 @@ class KnowledgeMetadataReadiness(BaseModel):
         return self
 
 
+class DataCapabilitiesReadiness(BaseModel):
+    """Spec 053 §11 additive readiness of the assistant's data
+    capabilities (bounded: states, a count and view names)."""
+
+    data_query: Literal["enabled", "disabled", "degraded"]
+    workspace: Literal["enabled", "disabled", "degraded"]
+    valid_views: Optional[int] = None
+    invalid_views: Optional[list[str]] = None
+
+
 class V2Capabilities(BaseModel):
     ingestion: list[str]
     jobs: list[str]
     artifacts: list[str]
     artifact_types: list[str]
     knowledge_metadata: KnowledgeMetadataReadiness
+    data_capabilities: DataCapabilitiesReadiness
 
 
 @router.get("", summary="v2 discovery endpoint")
@@ -67,7 +80,17 @@ async def get_v2_capabilities() -> V2Capabilities:
         artifact_types=["document_list", "basic_report"],
         knowledge_metadata=KnowledgeMetadataReadiness(
             **_knowledge_readiness()),
+        data_capabilities=DataCapabilitiesReadiness(**_data_readiness()),
     )
+
+
+def _data_readiness() -> dict:
+    """Spec 053 §11: never fails the capabilities response."""
+    try:
+        from retriva.data_access.readiness import data_capabilities
+        return data_capabilities()
+    except Exception:
+        return {"data_query": "degraded", "workspace": "degraded"}
 
 
 def _knowledge_readiness() -> dict:
