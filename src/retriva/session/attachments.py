@@ -30,7 +30,7 @@ import re
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from retriva.config import settings
 from retriva.logger import get_logger
@@ -288,12 +288,20 @@ class AttachmentService:
         media_type: str,
         content: bytes,
         owner: Optional[str] = None,
+        origin: str = "UPLOAD",
+        provenance: Optional[Dict[str, Any]] = None,
     ) -> AttachmentRecord:
         """Validate, scan, and store an uploaded attachment.
 
         Returns the persisted :class:`AttachmentRecord`.  The attachment is
         NOT parsed yet; call :meth:`parse` to obtain a :class:`ParsedAttachment`.
+
+        Spec 053: a file Retriva produced (a saved query result, a
+        workspace output) passes ``origin="DERIVED"`` and its
+        ``provenance``; it is validated and scanned like any upload.
         """
+        if origin not in ("UPLOAD", "DERIVED"):
+            raise AttachmentValidationError(f"unknown origin {origin!r}")
         size = len(content)
         # Write to a temp file first for validation + scanning.
         session_dir = self._session_dir(session_id)
@@ -336,6 +344,8 @@ class AttachmentService:
                 selected_parser=selected_parser,
                 owner=owner,
                 storage_ref=storage_ref,
+                origin=origin,
+                provenance=provenance,
             )
             self._store.put_attachment(record)
             logger.info(

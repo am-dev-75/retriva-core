@@ -136,6 +136,23 @@ class SessionStore:
         with self._lock:
             with self._connect() as conn:
                 conn.executescript(_SCHEMA)
+                self._add_attachment_columns(conn)
+
+    #: Spec 053 additive columns (existing databases gain them in place;
+    #: existing rows read as origin UPLOAD with no provenance).
+    _ATTACHMENT_ADDED_COLUMNS = (
+        ("origin", "TEXT NOT NULL DEFAULT 'UPLOAD'"),
+        ("provenance", "TEXT"),
+    )
+
+    @classmethod
+    def _add_attachment_columns(cls, conn: sqlite3.Connection) -> None:
+        present = {row["name"] for row in conn.execute(
+            "PRAGMA table_info(session_attachments)")}
+        for name, ddl in cls._ATTACHMENT_ADDED_COLUMNS:
+            if name not in present:
+                conn.execute(
+                    f"ALTER TABLE session_attachments ADD COLUMN {name} {ddl}")
 
     # ----------------------------------------------------------- attachments
 
@@ -148,8 +165,8 @@ class SessionStore:
                     (attachment_id, session_id, original_filename, media_type, size,
                      checksum, upload_time, expiration_time, status, selected_parser,
                      owner, storage_ref, failure_info, parsed_element_count,
-                     parse_warnings)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     parse_warnings, origin, provenance)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         record.attachment_id,
@@ -167,6 +184,9 @@ class SessionStore:
                         record.failure_info,
                         record.parsed_element_count,
                         json.dumps(record.parse_warnings),
+                        record.origin,
+                        (json.dumps(record.provenance, sort_keys=True)
+                         if record.provenance is not None else None),
                     ),
                 )
 
@@ -267,6 +287,11 @@ class SessionStore:
             failure_info=row["failure_info"],
             parsed_element_count=row["parsed_element_count"],
             parse_warnings=json.loads(row["parse_warnings"] or "[]"),
+            origin=(row["origin"] if "origin" in row.keys()
+                    else "UPLOAD") or "UPLOAD",
+            provenance=(json.loads(row["provenance"])
+                        if "provenance" in row.keys() and row["provenance"]
+                        else None),
         )
 
     # ------------------------------------------------------------ artifacts

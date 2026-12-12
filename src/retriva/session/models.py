@@ -83,6 +83,12 @@ class AttachmentRecord(BaseModel):
     # Parsed representation summary (populated after parsing)
     parsed_element_count: int = 0
     parse_warnings: List[str] = Field(default_factory=list)
+    # Spec 053 (additive): "UPLOAD" for a user's file, "DERIVED" for a
+    # file Retriva produced (a saved query result, a workspace output);
+    # ``provenance`` says how a derived file was made (query_id or
+    # workspace run, inputs with hashes).  Existing rows read as UPLOAD.
+    origin: str = "UPLOAD"
+    provenance: Optional[Dict[str, Any]] = None
 
 
 class ParsedElement(BaseModel):
