@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: Apache-2.0
+// Spec 053 §7.3: seccomp policy of workspace code (nsjail/kafel).  The
+// user namespace already removes privileges; this kills the process on
+// the system calls that widen the attack surface or escape isolation.
+POLICY workspace {
+  KILL {
+    ptrace, process_vm_readv, process_vm_writev, kcmp,
+    bpf, perf_event_open, userfaultfd, keyctl, add_key, request_key,
+    unshare, setns, mount, pivot_root, chroot,
+    kexec_load, kexec_file_load, init_module, finit_module, delete_module,
+    reboot, swapon, swapoff, acct, quotactl, syslog,
+    open_by_handle_at, name_to_handle_at, iopl, ioperm
+  }
+}
+USE workspace DEFAULT ALLOW
