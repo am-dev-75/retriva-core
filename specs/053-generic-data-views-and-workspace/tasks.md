@@ -1,8 +1,8 @@
 # Spec 053 — Tasks
 
 The pack was ACCEPTED on 2026-12-12; implementation is authorized
-through the gates in `plan.md`. Phases 0 and 1 are done (Gate 1 passed
-2026-12-12); Phases 2 to 4 are open.
+through the gates in `plan.md`. Phases 0 to 2 are done (Gates 1 and 2
+passed 2026-12-12); Phases 3 and 4 are open.
 
 ## Phase 0 — Governance
 
@@ -89,13 +89,64 @@ through the gates in `plan.md`. Phases 0 and 1 are done (Gate 1 passed
 
 ## Phase 2 — Assistant tools
 
-- 2.1 Gateway tools `describe_data`, `query_data`; effects; budget.
-- 2.2 Delimited rendering; system-prompt block.
-- 2.3 Admission tests per level; flag-off baseline test.
-- 2.4 Refresh the Spec 050 catalog digest, goldens and fixtures.
-- 2.5 CRM migration for the remaining six views; registration.
-- 2.6 Recorded scenarios S-1, S-2, S-3, S-5; tests A-15 to A-20; gate
+- [x] 2.1 Gateway tools `describe_data`, `query_data`; effects; budget.
+- [x] 2.2 Delimited rendering; system-prompt block.
+- [x] 2.3 Admission tests per level; flag-off baseline test.
+- [x] 2.4 Refresh the Spec 050 catalog digest, goldens and fixtures.
+- [x] 2.5 CRM migration for the remaining six views; registration.
+- [x] 2.6 Recorded scenarios S-1, S-2, S-3, S-5; tests A-15 to A-20; gate
   record.
+
+### Gate 2 evidence (2026-12-12): PASSED
+
+- Gateway implementation (retriva-gateway):
+  - `daefbfaf722a7d8987552b3d3f689330eaefbf41`: `describe_data`,
+    `query_data`, budget, prompt block, DATA-plane registration;
+  - `abfffb80be9e3e98e0ec3e4a4c98cdc573266fd6`: scenario harness and
+    recorder (`eval/data_tools/`);
+  - `9d4044804c1c7345f2b5ee05ee52457795c906c0`: the recorded scenarios.
+- CRM implementation: `f5842c0e00dedbba24e21b05e61cf578d4a5b6f5`
+  (retriva-crm-assistant, V017 and the six declarations).
+- Gateway `tests/test_data_tools.py`: 22 passed (A-15 for the two read
+  tools; A-16 at every level; A-17, also across loop iterations; A-18
+  rendering through the real loop; A-19 flag off and Core off: the
+  registry, schemas, prompt and digests equal the pinned baseline;
+  A-20 with the tools on).
+- Gateway `tests/eval/test_data_tool_scenarios.py`: 9 passed. The
+  recording (`scenarios-eb8aca04ba63-94a7b31c18f9.jsonl`, 14 model
+  calls, anthropic/claude-sonnet-5.5 through Core on `cust_0007`)
+  replays with the same calls, queries and answers:
+  - S-1 names the VAT number, the staged row and the rollback;
+  - S-2 finds both duplicate pairs with one window-function query;
+  - S-3 joins the matched row with its proposals;
+  - S-5 reports EU, EX and IT as invalid roles;
+  - A-18 at FULL admission lists the injected name as cell content and
+    attempts no write tool.
+- CRM `tests/test_data_views.py`: 10 passed (eleven views validate; S-3
+  join over the company views on PostgreSQL; tenant scoping; excluded
+  columns).
+- **Gateway suite:** 1763 passed, 8 skipped, 3 failed (the known
+  baseline failures). **CRM suite:** 2485 passed, 12 skipped, 2 failed
+  (the two pre-existing failures recorded at Gate 1). Core is
+  unchanged in this phase.
+- **Decision recorded (2.4, §8):** the two tools are DATA-plane tools
+  with no family, like `search_knowledge_base`, so they are left off
+  the routing cards and the v3 catalog. The catalog digest does not
+  change, with the flag on or off, and the Spec 050 goldens and router
+  fixtures need no refresh. No admission level changed.
+- **Decision recorded (2.6):** the scenarios run the real loop and the
+  real model, with a deterministic stand-in for Core's data API (the
+  declared CRM views on an in-memory SQLite, the model's SQL translated
+  by sqlglot), because enabling the capability on `cust_0007` is
+  owner-reserved (OP-8). Every non-data tool is stubbed during a
+  recording, so a recording cannot change anything. PostgreSQL
+  behaviour is covered by the Core and CRM tests.
+- **Decision recorded:** a `save_as` file joins the turn's allowed
+  attachments, so a later tool in the same turn can use it.
+- **Deviation recorded (A-15):** `run_workspace` does not exist yet;
+  its `SESSION_ARTIFACT` effect is pinned in Phase 3.
+- Environment: sqlglot 30.40.0 installed in the Gateway's virtual
+  environment (declared as a dev dependency).
 
 ## Phase 3 — Workspace
 
