@@ -1,8 +1,8 @@
 # Spec 053 — Tasks
 
 The pack was ACCEPTED on 2026-12-12; implementation is authorized
-through the gates in `plan.md`. Phases 0 to 2 are done (Gates 1 and 2
-passed 2026-12-12); Phases 3 and 4 are open.
+through the gates in `plan.md`. Phases 0 to 3 are done (Gates 1 to 3
+passed 2026-12-12); Phase 4 is open.
 
 ## Phase 0 — Governance
 
