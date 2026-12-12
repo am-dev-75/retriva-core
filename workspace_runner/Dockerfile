@@ -5,11 +5,13 @@
 #       workspace_runner
 #
 # Run it with: --user 10001:10001 --cap-drop ALL
-#   --security-opt no-new-privileges --security-opt seccomp=unconfined
+#   --security-opt no-new-privileges
+#   --security-opt seccomp=workspace_runner/seccomp.json
 #   --tmpfs /work:size=400m,uid=10001,gid=10001 --read-only
-# on an internal network reachable only from Core.  Docker's default
-# seccomp profile blocks the namespace creation nsjail needs; the jailed
-# code gets nsjail's own policy (policy.kafel) instead.
+# on an internal network reachable only from Core.  seccomp.json is
+# Docker's default profile plus the five calls nsjail needs to build a
+# run's namespaces (make_seccomp.py); the jailed code is filtered again
+# by nsjail's own policy (policy.kafel).
 
 ARG PYTHON_IMAGE=python:3.12-slim
 FROM ${PYTHON_IMAGE} AS nsjail

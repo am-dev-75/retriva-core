@@ -27,9 +27,15 @@ IMAGE = os.environ.get("RETRIVA_WORKSPACE_TEST_IMAGE",
                        "retriva-workspace:dev")
 PROBE_IMAGE = os.environ.get("RETRIVA_WORKSPACE_PROBE_IMAGE",
                              "python:3.12-slim")
+from pathlib import Path
+
+#: The deployment's seccomp profile (Docker's default plus nsjail's
+#: namespace calls); the tests run the container exactly as deployed.
+SECCOMP = Path(__file__).resolve().parents[1] / "workspace_runner" / \
+    "seccomp.json"
 RUN_OPTS = ["--user", "10001:10001", "--cap-drop", "ALL",
             "--security-opt", "no-new-privileges",
-            "--security-opt", "seccomp=unconfined", "--read-only",
+            "--security-opt", f"seccomp={SECCOMP}", "--read-only",
             "--tmpfs", "/work:size=400m,uid=10001,gid=10001"]
 
 
@@ -232,3 +238,38 @@ def test_a29_runner_reachable_only_on_its_internal_network():
     finally:
         _docker("rm", "-f", runner_name, check=False)
         _docker("network", "rm", net, check=False)
+
+
+# --- the container's seccomp profile -------------------------------------------
+
+def test_profile_is_docker_default_plus_one_nsjail_rule():
+    profile = json.loads(SECCOMP.read_text(encoding="utf-8"))
+    assert profile["defaultAction"] == "SCMP_ACT_ERRNO"
+    added = profile["syscalls"][-1]
+    assert sorted(added["names"]) == [
+        "clone", "mount", "pivot_root", "sethostname", "umount2"]
+    assert added["action"] == "SCMP_ACT_ALLOW" and "args" not in added
+    assert "includes" not in added and "excludes" not in added
+    # Nothing else is allowed unconditionally that Docker gates.
+    for rule in profile["syscalls"][:-1]:
+        assert not ({"unshare", "setns", "pivot_root"} & set(rule["names"])
+                    and rule["action"] == "SCMP_ACT_ALLOW"
+                    and not rule.get("includes"))
+
+
+def test_runner_process_outside_the_jail_cannot_unshare_or_mount():
+    name = f"ws-sc-{uuid.uuid4().hex[:8]}"
+    _docker("run", "-d", "--name", name, *RUN_OPTS, IMAGE)
+    try:
+        probe = ("import ctypes, os\n"
+                 "libc = ctypes.CDLL(None, use_errno=True)\n"
+                 "print(libc.unshare(0x10000000), ctypes.get_errno())\n"
+                 "print(libc.mount(b'none', b'/tmp', b'tmpfs', 0, None),"
+                 " ctypes.get_errno())\n")
+        out = _docker("exec", name, "python3", "-c", probe).stdout.split()
+        # Both refused (EPERM 1): without capabilities Docker's own rules
+        # still apply to the runner; only nsjail's user namespace grants
+        # the capabilities its calls need.
+        assert out == ["-1", "1", "-1", "1"], out
+    finally:
+        _docker("rm", "-f", name, check=False)
