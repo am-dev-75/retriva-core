@@ -1,7 +1,8 @@
 # Spec 042 — Persistent Conversational History for Retriva Chat Sessions
 
 Status: **ACCEPTED BY DELEGATION** — 2026-11-12 (Revision 1);
-**Revision 2 PROPOSED** — 2026-12-12 (§29), owner acceptance reserved
+**Revision 2 ACCEPTED** — 2026-12-12 (§29), by the owner, with R2-OP-1 to
+R2-OP-4 at their proposed defaults
 Revision 1: 2026-11-11 (CHANGES_REQUESTED); accepted by delegation 2026-11-12
 Revision 2: 2026-12-12, alignment with Specs 050, 052 and 053 (§29)
 Number: 042 (project-wide specification sequence; unchanged)
@@ -629,7 +630,7 @@ wiring, runtime changes, retention jobs, deployment, production data,
 provider calls, Qdrant writes, browser persistence, sharing, legal
 hold, and any change to routing/confirmation guards.
 
-## 29. Revision 2 (2026-12-12, PROPOSED)
+## 29. Revision 2 (2026-12-12, ACCEPTED)
 
 ### 29.1 Why
 
@@ -650,8 +651,8 @@ Revision 2 aligns the pack with those three packs. Every Revision 1
 decision (D-1..D-20) and section stays in force except where an item
 below amends it. ADR-046 is unchanged: the items below refine
 specification detail inside its decisions. Implementation of the pack
-remains NOT AUTHORIZED until the owner accepts this revision and
-dispatches it (Constitution §42).
+remains NOT AUTHORIZED until the owner dispatches it (Constitution
+§42); the owner accepted this revision on 2026-12-12.
 
 ### 29.2 Amendments
 

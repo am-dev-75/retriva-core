@@ -1,7 +1,7 @@
 # Spec 053 — Tasks
 
-Status of every task: open. Implementation is NOT AUTHORIZED until the
-pack is ACCEPTED.
+Status of every task: open. The pack was ACCEPTED on 2026-12-12;
+implementation is authorized through the gates in `plan.md`.
 
 ## Phase 0 — Governance
 

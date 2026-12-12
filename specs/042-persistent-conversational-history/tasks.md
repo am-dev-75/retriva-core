@@ -96,7 +96,7 @@ Entry: Phase 5 exit.
 - [ ] 6.5 Owner walkthrough and operational acceptance.
 Exit gate: milestone closure; production rollout is separate.  Stop.
 
-## Revision 2 additions (2026-12-12, PROPOSED; not authorized)
+## Revision 2 additions (2026-12-12, ACCEPTED; implementation awaits dispatch)
 - [ ] R2.1 (Phase 2) Conversation id as the session key for
       attachments, change sets, workflow context and routing record
       (API side, R2-6).

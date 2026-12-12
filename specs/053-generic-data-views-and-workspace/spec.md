@@ -1,8 +1,10 @@
 # Spec 053 — Generic Data Views and Session Workspace for the Assistant
 
 Spec pack: `053-generic-data-views-and-workspace`
-Status: **PROPOSED** — 2026-12-12. Owner acceptance reserved;
-implementation NOT AUTHORIZED.
+Status: **ACCEPTED** by the owner on 2026-12-12, with every open point
+in §14 (OP-1 to OP-8) at its proposed default. Implementation is
+authorized through the gates in `plan.md`; enabling on `cust_0007`
+(Phase 4, OP-8) remains owner-reserved.
 Number: 053 (project-wide specification sequence; allocated 2026-12-12
 in `retriva-core/docs/governance/spec-adr-registry.yaml` before first
 presentation, Constitution §43)

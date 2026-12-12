@@ -2,7 +2,8 @@
 
 Each phase ends at a gate: tests green, a gate record committed, and a
 stop for the owner before the next phase (Constitution §37–§40).
-Implementation begins only after the pack is ACCEPTED.
+The pack was ACCEPTED on 2026-12-12; implementation proceeds through
+these gates.
 
 ## Phase 0 — Governance (this change)
 

@@ -1,12 +1,12 @@
 openapi: 3.1.0
 info:
   title: Retriva Core — data views, query and workspace (Spec 053, internal)
-  version: 0.1.0-proposed
+  version: 0.1.0
   description: >-
     Internal Core endpoints called by the Gateway only. The tenant,
     principal and session come from the trusted internal headers the
     Gateway already sends (Spec 019); body fields never select them.
-    Status PROPOSED; not implemented.
+    Pack ACCEPTED 2026-12-12; not yet implemented.
 paths:
   /api/v2/data/views:
     get:

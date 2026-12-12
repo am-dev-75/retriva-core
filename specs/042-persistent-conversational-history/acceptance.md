@@ -170,7 +170,7 @@ assistant-claim cases (H) are added.
 
 Production rollout is a separate operator-controlled task.
 
-## K. Revision 2 requirements (2026-12-12, PROPOSED)
+## K. Revision 2 requirements (2026-12-12, ACCEPTED)
 
 80. **(R2-1)** For a fixed current message, the safety verdict, plane
     resolution and admission level are identical with empty history and
