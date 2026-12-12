@@ -5364,7 +5364,7 @@ paths:
                   items: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,79}\.(xlsx|csv|txt|md)$'}
                 purpose: {type: string, maxLength: 200}
       responses:
-        '200': {description: 'workspace_run_id, status (SUCCEEDED, FAILED, TIMED_OUT), limit, exit_code, stdout, stderr, outputs (attachment_id, name, size_bytes, rows, columns), duration_ms'}
+        '200': {description: 'workspace_run_id, status (SUCCEEDED, FAILED, TIMED_OUT), limit, inputs (attachment_id, name under /in), exit_code, stdout, stderr, outputs (attachment_id, name, size_bytes, rows, columns), duration_ms'}
         '400': {description: INVALID_REQUEST or INVALID_OUTPUT_NAME}
         '404': {description: Disabled, or INPUT_NOT_IN_SESSION (an input is not in this session)}
         '413': {description: INPUT_TOO_LARGE}

@@ -98,7 +98,9 @@ class WorkspaceLimits:
 
 
 def _input_name(filename: str, used: set) -> str:
-    """A safe, unique /in name derived from the original file name."""
+    """A safe, unique /in name derived from the original file name:
+    characters other than letters, digits, dot, dash and underscore
+    become ``_`` (the Gateway tells the model the same rule)."""
     base = _UNSAFE_INPUT_CHARS.sub("_", Path(filename or "input").name)
     base = base.lstrip("._-")[:70] or "input"
     name, n = base, 1
@@ -300,6 +302,9 @@ class WorkspaceService:
                    if n not in {o["name"] for o in registered}]
         out: Dict[str, Any] = {
             "workspace_run_id": run_id, "status": status, "limit": limit,
+            # Where each input was placed: /in/<name>.
+            "inputs": [{"attachment_id": i["attachment_id"],
+                        "name": i["name"]} for i in input_refs],
             "exit_code": result.get("exit_code"),
             "stdout": result.get("stdout") or "",
             "stderr": result.get("stderr") or "",

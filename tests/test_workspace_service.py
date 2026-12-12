@@ -266,6 +266,10 @@ def test_input_names_are_safe_and_unique(ws_db, attachments):
          [a.attachment_id, b.attachment_id])
     assert [i["name"] for i in runner.calls[0]["inputs"]] == [
         "Export_2026__v2_.csv", "Export_2026__v2__1.csv"]
+    out = _run(_service(ws_db, attachments, FakeRunner(_ok([]))),
+               [a.attachment_id])
+    assert out["inputs"] == [{"attachment_id": a.attachment_id,
+                              "name": "Export_2026__v2_.csv"}]
 
 
 # --- A-31: runner down ------------------------------------------------------
