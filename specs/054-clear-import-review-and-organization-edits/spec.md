@@ -31,7 +31,7 @@ existing organization by VAT number. The review page showed:
 
 ```
 ADD_ALIAS legal_name
-before: "JMA SERVIZI E INDUSTRIA S.R.L." → after: {"name":"Teko Telecom Srl a socio Unico - a",...}
+before: "ALFA SERVIZI E INDUSTRIA S.R.L." → after: {"name":"Beta Telecom Srl a socio unico - a",...}
 ADD_ROLE PENDING role
 before: ["LEAD"] → after: {"role_type":"CUSTOMER"}
 UPDATE_EXISTING country_code
@@ -108,8 +108,8 @@ Two further gaps:
   active identifiers; active domains; active exclusions.
 - `after`: the same fields as they will be after the commit.
 - `changes`: one entry per proposal, in plain words, with:
-  - `summary` (for example "Adds the alias 'Teko Telecom Srl a socio
-    Unico - a' (ERP name)"; "Adds the role CUSTOMER; LEAD stays";
+  - `summary` (for example "Adds the alias 'Beta Telecom Srl a socio
+    unico - a' (ERP name)"; "Adds the role CUSTOMER; LEAD stays";
     "Sets the country to IT (now empty)"; "Records the ERP value as a
     source observation; the field does not change");
   - `outcome`: `WILL_APPLY`, `NEEDS_APPROVAL`, `REJECTED`,
@@ -129,8 +129,8 @@ For each row with proposals, a table replaces the list of codes:
 
 | Field | Now | After commit | Change |
 | --- | --- | --- | --- |
-| Legal name | JMA SERVIZI E INDUSTRIA S.R.L. | unchanged | Imports never change the legal name |
-| Aliases | none | + Teko Telecom Srl a socio Unico - a (ERP name) | Approve / Reject |
+| Legal name | ALFA SERVIZI E INDUSTRIA S.R.L. | unchanged | Imports never change the legal name |
+| Aliases | none | + Beta Telecom Srl a socio unico - a (ERP name) | Approve / Reject |
 | Roles | LEAD | LEAD, CUSTOMER (if approved) | Approve / Reject |
 | Country | empty | IT | Reject |
 
