@@ -1,0 +1,204 @@
+openapi: 3.1.0
+info:
+  title: Retriva Core — data views, query and workspace (Spec 053, internal)
+  version: 0.1.0-proposed
+  description: >-
+    Internal Core endpoints called by the Gateway only. The tenant,
+    principal and session come from the trusted internal headers the
+    Gateway already sends (Spec 019); body fields never select them.
+    Status PROPOSED; not implemented.
+paths:
+  /api/v2/data/views:
+    get:
+      summary: List the catalog views the principal may read
+      responses:
+        "200":
+          description: Views and the catalog digest
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [catalog_digest, views]
+                properties:
+                  catalog_digest: {type: string}
+                  views:
+                    type: array
+                    items: {$ref: "#/components/schemas/ViewSummary"}
+  /api/v2/data/views/{name}:
+    get:
+      summary: Describe one view
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string, pattern: "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$"}}
+      responses:
+        "200":
+          description: The view declaration
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ViewDetail"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v2/data/query:
+    post:
+      summary: Run one read-only SELECT over catalog views
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sql]
+              additionalProperties: false
+              properties:
+                sql: {type: string, maxLength: 20000}
+                purpose: {type: string, maxLength: 200}
+                save_as: {type: string, pattern: "^[A-Za-z0-9._-]{1,80}\\.csv$"}
+      responses:
+        "200":
+          description: The (possibly truncated) result
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/QueryResult"}
+        "400": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "408": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+  /api/v2/workspace/runs:
+    post:
+      summary: Run Python code over session attachments in the isolated workspace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, outputs]
+              additionalProperties: false
+              properties:
+                code: {type: string, maxLength: 100000}
+                inputs:
+                  type: array
+                  maxItems: 10
+                  items: {type: string}
+                outputs:
+                  type: array
+                  minItems: 1
+                  maxItems: 5
+                  items: {type: string, pattern: "^[A-Za-z0-9._-]{1,80}$"}
+      responses:
+        "200":
+          description: The run outcome
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/WorkspaceRun"}
+        "400": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+components:
+  responses:
+    Error:
+      description: Typed error
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error_code, message]
+            properties:
+              error_code:
+                type: string
+                enum: [SYNTAX_ERROR, UNKNOWN_VIEW, UNKNOWN_COLUMN, FUNCTION_NOT_ALLOWED,
+                       NOT_A_SELECT, VIEW_NOT_PERMITTED, TIMEOUT, RESULT_TOO_LARGE,
+                       BUDGET_EXHAUSTED, UNAVAILABLE, INPUT_NOT_IN_SESSION,
+                       INPUT_TOO_LARGE, INVALID_OUTPUT_NAME]
+              message: {type: string}
+              position: {type: integer}
+              suggestions:
+                type: array
+                items: {type: string}
+  schemas:
+    ViewSummary:
+      type: object
+      required: [name, description]
+      properties:
+        name: {type: string}
+        description: {type: string}
+    ViewDetail:
+      allOf:
+        - $ref: "#/components/schemas/ViewSummary"
+        - type: object
+          required: [columns, keys, version]
+          properties:
+            columns:
+              type: array
+              items:
+                type: object
+                required: [name, type, description]
+                properties:
+                  name: {type: string}
+                  type: {type: string}
+                  description: {type: string}
+            keys:
+              type: array
+              items: {type: string}
+            examples:
+              type: array
+              maxItems: 3
+              items:
+                type: object
+                properties:
+                  question: {type: string}
+                  sql: {type: string}
+            version: {type: integer}
+    QueryResult:
+      type: object
+      required: [query_id, columns, rows, row_count, truncated]
+      properties:
+        query_id: {type: string}
+        columns:
+          type: array
+          items: {type: string}
+        rows:
+          type: array
+          items:
+            type: array
+            items: {}
+        row_count: {type: integer}
+        truncated: {type: boolean}
+        saved_attachment_id: {type: string}
+    WorkspaceRun:
+      type: object
+      required: [workspace_run_id, status]
+      properties:
+        workspace_run_id: {type: string}
+        status: {type: string, enum: [SUCCEEDED, FAILED, TIMED_OUT, LIMIT_EXCEEDED]}
+        exit_code: {type: integer}
+        limit: {type: string}
+        stdout: {type: string, maxLength: 16384}
+        stderr: {type: string, maxLength: 16384}
+        outputs:
+          type: array
+          items:
+            type: object
+            required: [name, attachment_id, size_bytes]
+            properties:
+              name: {type: string}
+              attachment_id: {type: string}
+              size_bytes: {type: integer}
+              rows: {type: integer}
+              columns: {type: integer}
+    DerivedAttachmentFields:
+      description: >-
+        Additive fields on the existing session attachment record
+        (list and get endpoints). Existing attachments read as
+        origin UPLOAD with the other fields absent.
+      type: object
+      properties:
+        origin: {type: string, enum: [UPLOAD, DERIVED]}
+        derived_from:
+          type: array
+          items:
+            type: object
+            properties:
+              attachment_id: {type: string}
+              sha256: {type: string}
+        workspace_run_id: {type: string}
+        query_id: {type: string}
+        code_sha256: {type: string}
+        image_digest: {type: string}

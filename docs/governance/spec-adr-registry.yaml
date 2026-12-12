@@ -978,6 +978,30 @@ specifications:
       confirmation; requires a Spec 050 revision of its write handling;
       companion ADR-051
 
+  - number: "053"
+    title: >-
+      Generic data views and session workspace for the assistant
+    repository: retriva-core
+    path: specs/053-generic-data-views-and-workspace
+    status: proposed
+    allocated: "2026-12-12"
+    notes: >-
+      allocated in the single project-wide specification sequence per
+      Constitution v1.2 §43 before first presentation as PROPOSED;
+      verified next free number after Spec 052 by registry and
+      filesystem sweep across all repositories (no other 053-* spec
+      directory, no adr-052* file); owner acceptance reserved and
+      implementation NOT AUTHORIZED; records the owner direction of
+      2026-12-12 (handle almost anything through the chat without
+      foreseeing every case in code); read-only queries over
+      module-declared views (owner-rights views without BYPASSRLS over
+      FORCE RLS tables, a reader role with no table privilege, read-only
+      transactions, caps and audit), an isolated Python workspace over
+      session files (no network, no credential, limits) whose outputs are
+      derived attachments with provenance, effects READ and
+      SESSION_ARTIFACT only, no new admission level; first views from the
+      CRM Assistant (imports, companies, ACP); companion ADR-052
+
 adrs:
   - number: "001"
     title: Generic session attachment processing
@@ -1746,3 +1770,23 @@ adrs:
       draft-then-commit (option C) among five compared approaches, the
       operation contract, permission checks at commit and the
       preview-hash binding; companion Spec 052
+
+  - number: "052"
+    title: >-
+      Generic reads and transformations, declared writes
+    repository: retriva-core
+    path: docs/adr/adr-052-generic-reads-declared-writes.md
+    status: proposed
+    allocated: "2026-12-12"
+    notes: >-
+      allocated in the single project-wide ADR sequence per Constitution
+      v1.2 §43 before first presentation as PROPOSED; verified next free
+      number after ADR 051 by registry and filesystem sweep across all
+      repositories (no adr-052* file); owner acceptance reserved and
+      implementation NOT AUTHORIZED; decides generic read-only queries
+      over declared views, a generic isolated workspace producing new
+      files only, writes only through declared operations committed by a
+      person (ADR-051 unchanged), one module contract (views,
+      operations, guide pages), and records as direction only a later
+      Spec 050 re-examination of text-based write vetoes; companion
+      Spec 053
