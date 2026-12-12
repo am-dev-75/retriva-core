@@ -1,8 +1,7 @@
 # Spec 054 — Tasks and gate records
 
-Status: Phases 1 to 3 done on 2026-12-12, except A-8 (recorded chat),
-which runs on `cust_0007` after the Phase 4 rollout. Phase 4 is
-owner-reserved.
+Status: all phases done on 2026-12-12. The owner authorized the Phase 4
+rollout on `cust_0007` the same day.
 
 ## Phase 1 — Review page: now and after commit (A-1 to A-4)
 
@@ -75,18 +74,48 @@ owner-reserved.
   awaiting owner validation. The edition validates (36 pages, no
   stubs). Commit (`retriva-user-guide`, branch `main`):
   `0d12394e5be803032af861acca6748cb86762440`.
-- [ ] 3.2 A-8: in a chat on `cust_0007`, "aggiungi l'alias X
-  all'azienda con partita IVA Y" produces one
-  `crm.add_organization_alias` item for the right organization, and
-  nothing is written before the commit. It runs after the Phase 4
-  rollout. The gateway builds `propose_crm__*` tools from Core's
-  declarations, so no gateway change is needed.
+- [x] 3.2 A-8 on `cust_0007`, verified after the rollout (record
+  below).
 
 ## Phase 4 — Rollout on `cust_0007` (owner-reserved)
 
-- [ ] 4.1 Rebuild the CRM-bearing images (Core, ingestion, worker) and
-  restart them.
-- [ ] 4.2 Verify the review page on a batch and run A-8.
+- [x] 4.1 The CRM-bearing images are rebuilt (`retriva-ingestion` and
+  `retriva-core`; the worker uses the ingestion image), and ingestion,
+  core and worker are restarted; all three are healthy.
+- [x] 4.2 Core declares the ten CRM operations, including the five new
+  ones. The owner's batch `ibth_89f7ec1f4c1648f3` returns
+  `organization_view` on all 489 rows; the matched row reads "Adds the
+  role CUSTOMER; LEAD stays" (needs approval), "Sets country to IT (now
+  empty)" and "Adds the alias … (erp name); the legal name does not
+  change".
+
+### Gate 3 and rollout record (2026-12-12)
+
+- A-8 first failed: `query_data` found no organization. Cause: a
+  Spec 053 defect. The views were read in Core's request tenant
+  (`default`), but the CRM rows live under the CRM tenant
+  (`cust_0007`), so every CRM view was empty on the deployment.
+  Readiness reported 11 valid views, because it checks only their
+  structure.
+  - Fixed with module tenant resolvers. Core:
+    `8d6b7080fe6a5a61897985ed00007fa40922dc8b`. CRM:
+    `d54af35937cd97b800c8cfe6c1a49d8e7fa860c5`.
+  - After a rebuild and restart, `crm.organizations` returns 479 rows
+    and the VAT lookup returns 1.
+- A-8 then passed. The message gave the VAT number, said the company
+  was renamed, and asked for the alias as a commercial name. In a
+  fresh session it produced exactly one `crm.add_organization_alias`
+  item for the matched organization (`query_data` →
+  `describe_data` → `query_data` → `propose_crm__add_organization_alias`).
+  No alias was written. The test change set was then discarded.
+- Observed, not a defect of this spec:
+  - The gateway keeps no turn history, so a confirmation sent as a
+    second message reaches a model that has no context. A request has
+    to be self-contained (see the WebUI evaluation, per-user
+    sessions).
+  - When the alias does not resemble the legal name and the message
+    does not say why, the model asks for confirmation before
+    proposing. That is the intended prudence.
 
 ## Spec commits (`retriva-core`, branch `campaigns_support`)
 

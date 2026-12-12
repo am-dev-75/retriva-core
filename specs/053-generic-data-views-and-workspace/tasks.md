@@ -316,3 +316,21 @@ passed 2026-12-12); Phase 4 is open.
 - 4.3 Guide pages in the system KB.
 - 4.4 Tests A-33 to A-35; review A-36; gate record.
 - 4.5 Owner-reserved: enable on `cust_0007`.
+
+## Defect found after Gate 3 (2026-12-12)
+
+On `cust_0007` every CRM view returned no rows. `query_data` set the
+request's Core tenant (`default`), while the CRM keys its rows by its
+own tenant (`cust_0007`). The start-up validation and the readiness
+check only the views' structure, so they reported 11 valid views. It
+was found by Spec 054 A-8.
+
+The fix: a module declares the tenant its views are read in
+(`views.register_tenant_resolver`). The CRM registers
+`current_tenant_id`, the same tenant its tools read with. One statement
+never spans two tenants.
+
+- Core: `8d6b7080fe6a5a61897985ed00007fa40922dc8b`
+- CRM: `d54af35937cd97b800c8cfe6c1a49d8e7fa860c5`
+
+Verified on `cust_0007`: `crm.organizations` returns 479 rows.
