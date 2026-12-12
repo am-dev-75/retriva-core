@@ -3,11 +3,38 @@ info:
   title: Retriva Core — data views, query and workspace (Spec 053, internal)
   version: 0.1.0
   description: >-
-    Internal Core endpoints called by the Gateway only. The tenant,
-    principal and session come from the trusted internal headers the
-    Gateway already sends (Spec 019); body fields never select them.
-    Pack ACCEPTED 2026-12-12; not yet implemented.
+    Internal Core endpoints called by the Gateway only. The tenant and
+    principal come from the trusted internal headers the Gateway
+    already sends (Spec 019); body fields never select them. The
+    session id travels in the body, as for change sets (Spec 052): the
+    Gateway sets it from its own session, never from model output, and
+    it only selects where a save_as attachment is written. Every
+    endpoint answers 404 while DATA_QUERY_ENABLED is off.
+    Pack ACCEPTED 2026-12-12; Phase 1 (/status, /views, /query)
+    implemented 2026-12-12.
 paths:
+  /api/v2/data/status:
+    get:
+      summary: Catalog validation status (operators)
+      responses:
+        "200":
+          description: Whether the reader is configured and which views failed validation
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reader_configured, validated, declared_views, valid_views, invalid_views, catalog_digest]
+                properties:
+                  reader_configured: {type: boolean}
+                  validated: {type: boolean}
+                  error: {type: string, description: Exception class when validation could not run}
+                  declared_views: {type: integer}
+                  catalog_digest: {type: string}
+                  valid_views: {type: integer}
+                  invalid_views:
+                    type: object
+                    additionalProperties: {type: string}
+                    description: View name to the reason it was excluded
   /api/v2/data/views:
     get:
       summary: List the catalog views the principal may read
@@ -51,6 +78,11 @@ paths:
                 sql: {type: string, maxLength: 20000}
                 purpose: {type: string, maxLength: 200}
                 save_as: {type: string, pattern: "^[A-Za-z0-9._-]{1,80}\\.csv$"}
+                session_id:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                  description: Required with save_as; set by the Gateway
       responses:
         "200":
           description: The (possibly truncated) result
