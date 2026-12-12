@@ -18,7 +18,7 @@ import json
 import re
 import threading
 from dataclasses import asdict, dataclass, field
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 _CATALOG_NAME_RE = re.compile(r"^[a-z][a-z0-9_]{1,30}\.[a-z][a-z0-9_]{1,62}$")
 _SQL_IDENT_RE = re.compile(r"^[a-z][a-z0-9_]{0,62}$")
@@ -197,8 +197,32 @@ def catalog_digest(views: Optional[Sequence[ViewDeclaration]] = None) -> str:
     ).hexdigest()
 
 
+#: Module prefix -> function(core tenant) -> the tenant its views'
+#: rows live under.  A module whose data is keyed by its own tenant
+#: (the CRM Assistant) registers one; without it the request's Core
+#: tenant applies.
+_tenant_resolvers: Dict[str, Callable[[str], str]] = {}
+
+
+def register_tenant_resolver(module: str,
+                             resolver: Callable[[str], str]) -> None:
+    """Declare the tenant a module's views are read in.  The resolver
+    gets the request's Core tenant and returns the module's tenant; it
+    must be the same tenant the module's own tools read with."""
+    if not module or "." in module:
+        raise ValueError(f"invalid module prefix {module!r}")
+    with _lock:
+        _tenant_resolvers[module] = resolver
+
+
+def tenant_resolver(module: str) -> Optional[Callable[[str], str]]:
+    with _lock:
+        return _tenant_resolvers.get(module)
+
+
 def reset_catalog_for_tests() -> None:
     with _lock:
         _catalog.declared.clear()
         _catalog.invalid.clear()
         _catalog.validated = False
+        _tenant_resolvers.clear()

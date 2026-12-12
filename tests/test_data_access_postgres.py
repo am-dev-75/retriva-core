@@ -412,3 +412,53 @@ def test_unavailable_without_reader_credential(svc):
         service.run(sql="select name from test.items", tenant_id=T,
                     principal="alice")
     assert info.value.code == "UNAVAILABLE"
+
+
+# -- module data tenant (Spec 053 fix, found by Spec 054 A-8) ----------------
+
+def test_module_views_are_read_in_the_module_tenant(svc):
+    """A module whose rows are keyed by its own tenant (the CRM
+    Assistant) declares it; the request's Core tenant ("default" on a
+    deployment) would otherwise see no row at all."""
+    def names(core_tenant):
+        out = svc.service.run(sql="select name from test.items order by "
+                                  "name", tenant_id=core_tenant,
+                              principal="alice")
+        return [r[0] for r in out["rows"]]
+    assert names("default") == []            # the defect: wrong tenant
+    catalog.register_tenant_resolver("test", lambda core: T2)
+    assert names("default") == ["Other Co"]
+    # The resolver decides; the Core tenant cannot widen the scope.
+    assert names(T) == ["Other Co"]
+
+
+def test_failing_resolver_is_unavailable(svc):
+    def broken(_core):
+        raise RuntimeError("no tenant")
+    catalog.register_tenant_resolver("test", broken)
+    with pytest.raises(DataAccessError) as info:
+        svc.service.run(sql="select name from test.items", tenant_id=T,
+                        principal="alice")
+    assert info.value.code == "UNAVAILABLE"
+
+
+def test_data_tenant_rules():
+    from retriva.data_access.service import data_tenant
+    catalog.reset_catalog_for_tests()
+    try:
+        assert data_tenant((), "core") == "core"
+        assert data_tenant(("a.x",), "core") == "core"
+        catalog.register_tenant_resolver("a", lambda core: "tenant-a")
+        catalog.register_tenant_resolver("b", lambda core: "tenant-b")
+        catalog.register_tenant_resolver("c", lambda core: "tenant-a")
+        assert data_tenant(("a.x", "a.y"), "core") == "tenant-a"
+        assert data_tenant(("a.x", "c.z"), "core") == "tenant-a"
+        with pytest.raises(DataAccessError) as info:
+            data_tenant(("a.x", "b.y"), "core")
+        assert info.value.code == "QUERY_FAILED"
+        with pytest.raises(DataAccessError):
+            data_tenant(("a.x", "d.y"), "core")       # d: Core tenant
+        with pytest.raises(ValueError):
+            catalog.register_tenant_resolver("a.b", lambda core: "x")
+    finally:
+        catalog.reset_catalog_for_tests()

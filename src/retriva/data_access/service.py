@@ -83,6 +83,38 @@ def _csv_value(value: Any) -> str:
     return str(v)
 
 
+def data_tenant(views: Sequence[str], core_tenant: str) -> str:
+    """The tenant the query's views are read in.  Each module's views
+    are read in the tenant its resolver names (the CRM Assistant keys
+    its rows by its own tenant); a module without a resolver uses the
+    request's Core tenant.  A query whose views resolve to different
+    tenants is refused: one statement never spans two tenants."""
+    tenants = set()
+    for name in views:
+        module = name.split(".", 1)[0]
+        resolver = catalog.tenant_resolver(module)
+        if resolver is None:
+            tenants.add(core_tenant)
+            continue
+        try:
+            resolved = (resolver(core_tenant) or "").strip()
+        except Exception as exc:
+            _log.warning("tenant resolver for %s failed: %s", module,
+                         type(exc).__name__)
+            resolved = ""
+        if not resolved:
+            raise DataAccessError(
+                "UNAVAILABLE", f"the {module} data is not available on "
+                "this deployment now")
+        tenants.add(resolved)
+    if len(tenants) > 1:
+        raise DataAccessError(
+            "QUERY_FAILED", "these views belong to separate data scopes "
+            "and cannot be combined in one query; query each module's "
+            "views separately")
+    return tenants.pop() if tenants else core_tenant
+
+
 def _map_pg_error(exc: Exception) -> DataAccessError:
     """Translate a PostgreSQL error into a typed, model-readable one.
     Only the server's first message line is passed on (it names columns
@@ -233,7 +265,8 @@ class QueryService:
             checked = check_query(sql, permitted=permitted,
                                   not_permitted=refused, row_limit=limit)
             views = checked.views
-            columns, rows = self._execute(checked.sql, tenant_id)
+            columns, rows = self._execute(
+                checked.sql, data_tenant(views, tenant_id))
             result = self._shape(query_id, columns, rows, save_as)
             if save_as:
                 saved = self._save(save_as, columns, rows, session_id,
@@ -252,6 +285,8 @@ class QueryService:
 
     def _execute(self, sql_text: str, tenant_id: str
                  ) -> Tuple[List[str], List[tuple]]:
+        """``tenant_id`` is the data tenant (``data_tenant``), not
+        necessarily the request's Core tenant."""
         from retriva.infrastructure.postgres.tenant import (
             set_tenant_context,
         )
