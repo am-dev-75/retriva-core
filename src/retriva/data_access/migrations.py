@@ -18,7 +18,8 @@ DATA_ACCESS_SQL_DIR = Path(__file__).resolve().parent / "sql"
 
 
 def data_access_provider() -> SqlMigrationProvider:
-    """The query audit: schema, table, forced RLS and grants."""
+    """The query audit (V001) and the workspace run records (V002):
+    schema, tables, forced RLS and grants."""
     return SqlMigrationProvider(
         provider_id=CORE_PROVIDER_ID,
         stream_id=DATA_ACCESS_STREAM_ID,

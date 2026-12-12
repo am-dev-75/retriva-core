@@ -116,7 +116,7 @@ def da_db(pg_platform_stack):
     registry.register_core_stream(data_access_provider())
     result = framework_upgrade(registry, settings)
     assert [a["version"] for a in
-            result["core.data_access"][0]["applied"]] == [1]
+            result["core.data_access"][0]["applied"]] == [1, 2]
     mig = psycopg2.connect(**settings.connection_kwargs("migrator"))
     try:
         with mig:

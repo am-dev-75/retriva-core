@@ -175,3 +175,8 @@ app.include_router(_change_sets_router)
 # Every route answers 404 unless DATA_QUERY_ENABLED is set.
 from retriva.data_access.api import router as _data_access_router  # noqa: E402
 app.include_router(_data_access_router)
+
+# Spec 053 §7: sandboxed Python over session files.  The route answers
+# 404 unless WORKSPACE_ENABLED is set.
+from retriva.workspace.api import router as _workspace_router  # noqa: E402
+app.include_router(_workspace_router)

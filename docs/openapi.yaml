@@ -5335,6 +5335,41 @@ paths:
         '408': {description: TIMEOUT}
         '503': {description: UNAVAILABLE (reader not configured or audit not recordable)}
 
+  /api/v2/workspace/runs:
+    post:
+      tags: [workspace]
+      summary: Run Python over session files in the sandbox; register declared outputs as DERIVED attachments
+      description: >-
+        Spec 053 section 7.  Answers 404 unless WORKSPACE_ENABLED.  Inputs
+        must be attachments of the given session.  Every run is recorded
+        in data_access.workspace_runs (code and input hashes, outcome);
+        stdout and stderr are returned, never stored.
+      operationId: create_workspace_run
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [session_id, code, outputs]
+              properties:
+                session_id: {type: string, minLength: 1, maxLength: 128}
+                code: {type: string, minLength: 1, maxLength: 100000}
+                inputs: {type: array, maxItems: 10, items: {type: string}}
+                outputs:
+                  type: array
+                  minItems: 1
+                  maxItems: 5
+                  items: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,79}\.(xlsx|csv|txt|md)$'}
+                purpose: {type: string, maxLength: 200}
+      responses:
+        '200': {description: 'workspace_run_id, status (SUCCEEDED, FAILED, TIMED_OUT), limit, exit_code, stdout, stderr, outputs (attachment_id, name, size_bytes, rows, columns), duration_ms'}
+        '400': {description: INVALID_REQUEST or INVALID_OUTPUT_NAME}
+        '404': {description: Disabled, or INPUT_NOT_IN_SESSION (an input is not in this session)}
+        '413': {description: INPUT_TOO_LARGE}
+        '503': {description: UNAVAILABLE (runner unreachable or the run not recordable)}
+
 components:
   schemas:
     # --- Ingestion Schemas ---

@@ -344,6 +344,19 @@ class Settings(BaseSettings):
     data_query_byte_cap: int = 32 * 1024
     data_query_save_row_cap: int = 50_000
 
+    # ── Workspace: sandboxed Python over session files (Spec 053 §7) ─────
+    # When False (default), /api/v2/workspace answers 404.  The runner is
+    # the separate retriva-workspace container, reachable only from Core
+    # on an internal network; without a URL every run is UNAVAILABLE.
+    workspace_enabled: bool = False
+    workspace_runner_url: str = ""
+    workspace_wall_time_s: int = 60
+    workspace_cpu_time_s: int = 60
+    workspace_memory_mib: int = 1024
+    workspace_processes: int = 32
+    workspace_output_mib: int = 50
+    workspace_input_mib: int = 100
+
     # ── GraphRAG ─────────────────────────────────────────────────────────
     # When False (default), graph indexing and graph retrieval are completely
     # disabled and the system behaves exactly as before.
