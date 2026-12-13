@@ -1,7 +1,7 @@
 # Spec 057 — Tasks and gate records
 
-Status: Phases 1–2 done on 2026-12-13. Phase 3 (rollout on `cust_0007`
-and the live test A-13) is owner-reserved.
+Status: Phases 1–2 done on 2026-12-13. Phase 3: rollout on `cust_0007`
+done (3.1); the live test A-13 is open.
 
 ## Phase 1 — CRM
 
@@ -171,8 +171,39 @@ state was dropped from V020.
 
 ## Phase 3 — Rollout on `cust_0007` (owner-reserved)
 
-- [ ] 3.1 Rebuild the Pro images; migrate (pro.crm V020).
+- [x] 3.1 Rebuild the Pro images; migrate (pro.crm V020).
 - [ ] 3.2 A-13: from chat the owner resolves the three pairs found on
   2026-12-13 (Rebound Electronics UK Limited DE/GB, Renesas Electronics
   Europe GmbH DE/IT, Selcom). The gate records the choice, item ids,
   manifest ids and counts.
+
+### Gate 3.1 record (2026-12-13)
+
+- Rollback images tagged `:pre-spec057`: `retriva-core`,
+  `retriva-ingestion`, `retriva-core-base`, `retriva-gateway`,
+  `retriva-webui`.
+- `ENV_FILE=.env.cust_0007 scripts/manage.sh build-pro` and `up-pro`:
+  both exit 0. `retriva-pg-crm-migrate` applied pro.crm V020
+  (`organization_resolution`, checksum
+  `76d7934de8edd310fab1898747c60098c1a74662abac64231e63c45107ab6de9`).
+- `organizations_merged_consistency` is validated on the existing rows.
+  The manifests table, the view `views_crm.organization_distinct_pairs`
+  and `business.delete_organization_v1` exist. The CRM `verify` passes,
+  with no failing check.
+- `/api/v2/capabilities` (port 8200) reports `valid_views: 12`,
+  `data_write: enabled` and `valid_writable_tables: 7`.
+- Inside the Gateway, the catalog has 16 operations, including the five
+  of Spec 057, and the duplicate-resolution rule is in the system
+  prompt.
+- The WebUI bundle contains the resolution previews and their Italian
+  labels.
+- The facts of the three pairs before A-13, read-only:
+  - Rebound Electronics UK Limited: DE (VAT DE…) and GB (VAT GB…), both
+    CUSTOMER, both in an ACP cohort, no campaigns, one import row each.
+  - Renesas Electronics Europe GmbH: DE and IT, with the same facts.
+  - Selcom: two records from the 2 Nov import, no VAT, both LEAD, each
+    in one campaign.
+  - Expected refusals: a merge of either VAT pair gives
+    `DISTINCT_LEGAL_ENTITIES` until confirmed, and a delete of any of
+    the six gives `HAS_HISTORY`.
+
