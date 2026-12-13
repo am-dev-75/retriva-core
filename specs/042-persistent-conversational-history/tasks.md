@@ -30,35 +30,35 @@ the acceptance is auditable and reversible in-workspace.
 ## Phase 1 — PostgreSQL foundation
 Entry: explicit owner implementation dispatch (revision accepted by
 delegation 2026-11-12 but implementation not authorized).
-- [ ] 1.1 Register `core.chat` V001; schema, tables, indexes, FKs.
-- [ ] 1.2 RLS/FORCE RLS, `tenant_isolation`, fail-closed context.
-- [ ] 1.3 Migrator ownership and least-privilege `retriva_core`
+- [x] 1.1 Register `core.chat` V001; schema, tables, indexes, FKs.
+- [x] 1.2 RLS/FORCE RLS, `tenant_isolation`, fail-closed context.
+- [x] 1.3 Migrator ownership and least-privilege `retriva_core`
       grants; no runtime hard delete.
-- [ ] 1.4 Idempotency/sequence/status, completion lease, purge
+- [x] 1.4 Idempotency/sequence/status, completion lease, purge
       receipts, retention metadata.
-- [ ] 1.5 Readiness/verifier/inspection/backup docs; down refusal.
-- [ ] 1.6 Scratch-PostgreSQL tests.
+- [x] 1.5 Readiness/verifier/inspection/backup docs; down refusal.
+- [x] 1.6 Scratch-PostgreSQL tests.
 Exit gate: verifier green; no prompt/API/WebUI history.  Stop.
 
 ## Phase 2 — Gateway conversation APIs
 Entry: Phase 1 exit.
-- [ ] 2.1 Trusted principal/tenant ownership checks.
-- [ ] 2.2 Conversation CRUD/list and message list/send APIs.
-- [ ] 2.3 `reset-context`, retention policy, export.
-- [ ] 2.4 Opaque ids, cursor pagination, strict schemas, typed errors,
+- [x] 2.1 Trusted principal/tenant ownership checks.
+- [x] 2.2 Conversation CRUD/list and message list/send APIs.
+- [x] 2.3 `reset-context`, retention policy, export.
+- [x] 2.4 Opaque ids, cursor pagination, strict schemas, typed errors,
       idempotency, anonymous-history rejection.
-- [ ] 2.5 Preserve stateless `/api/v2/chat` byte-compatibility.
+- [x] 2.5 Preserve stateless `/api/v2/chat` byte-compatibility.
 Exit gate: API/OpenAPI parity; no model history.  Stop.
 
 ## Phase 3 — History assembly and RAG continuity
 Entry: Phase 2 exit.
-- [ ] 3.1 Core `ConversationHistoryContext` DTO and primitives.
-- [ ] 3.2 Gateway single `HistoryAssembler` with fixed order, 12
+- [x] 3.1 Core `ConversationHistoryContext` DTO and primitives.
+- [x] 3.2 Gateway single `HistoryAssembler` with fixed order, 12
       messages, 25%/8,000 tokens, reserves, trimming, lineage.
-- [ ] 3.3 Per-turn KB/filter snapshots.
-- [ ] 3.4 Deterministic follow-up detection and provider-neutral
+- [x] 3.3 Per-turn KB/filter snapshots.
+- [x] 3.4 Deterministic follow-up detection and provider-neutral
       rewrite interface (default off) with fallback/clarification.
-- [ ] 3.5 Plain RAG grounding/citation behavior; assistant claims are
+- [x] 3.5 Plain RAG grounding/citation behavior; assistant claims are
       not evidence.
 - [ ] 3.6 Phase 3b persistent streaming (separately gated, default
       off).
@@ -67,22 +67,22 @@ Stop.
 
 ## Phase 4 — Agent-loop integration and safety
 Entry: Phase 3 exit.
-- [ ] 4.1 Validated history DTO into the loop; remove/internalize the
+- [x] 4.1 Validated history DTO into the loop; remove/internalize the
       dormant `history` parameter.
-- [ ] 4.2 Workflow-registry keying; confirmation invariants.
-- [ ] 4.3 Minimized prior tool context; no raw payload replay.
-- [ ] 4.4 Untrusted-history delimiters; prior assistant claims not
+- [x] 4.2 Workflow-registry keying; confirmation invariants.
+- [x] 4.3 Minimized prior tool context; no raw payload replay.
+- [x] 4.4 Untrusted-history delimiters; prior assistant claims not
       evidence.
-- [ ] 4.5 Injection/permission/tenant/confirmation tests.
+- [x] 4.5 Injection/permission/tenant/confirmation tests.
 Exit gate: safety tests green; stop.
 
 ## Phase 5 — WebUI persistence and history UX
 Entry: Phase 4 exit.
-- [ ] 5.1 Conversation list/resume/new/rename/archive/delete/export.
-- [ ] 5.2 Reload, multi-tab, retry, sign-out, loading/error states.
-- [ ] 5.3 Attachments through current authorization.
-- [ ] 5.4 No transcript in browser storage; clear on sign-out.
-- [ ] 5.5 Deterministic local title, edit/delete, privacy.
+- [x] 5.1 Conversation list/resume/new/rename/archive/delete/export.
+- [x] 5.2 Reload, multi-tab, retry, sign-out, loading/error states.
+- [x] 5.3 Attachments through current authorization.
+- [x] 5.4 No transcript in browser storage; clear on sign-out.
+- [x] 5.5 Deterministic local title, edit/delete, privacy.
 Exit gate: WebUI/API tests; stop.
 
 ## Phase 6 — Summarization, retention, operational acceptance
@@ -96,22 +96,115 @@ Entry: Phase 5 exit.
 - [ ] 6.5 Owner walkthrough and operational acceptance.
 Exit gate: milestone closure; production rollout is separate.  Stop.
 
-## Revision 2 additions (2026-12-12, ACCEPTED; implementation awaits dispatch)
-- [ ] R2.1 (Phase 2) Conversation id as the session key for
+## Revision 2 additions (2026-12-12, ACCEPTED; dispatched 2026-12-13)
+- [x] R2.1 (Phase 2) Conversation id as the session key for
       attachments, change sets, workflow context and routing record
       (API side, R2-6).
-- [ ] R2.2 (Phase 2) Single-user development profile and its start-up
+- [x] R2.2 (Phase 2) Single-user development profile and its start-up
       check and readiness entry (R2-7).
-- [ ] R2.3 (Phase 4) Routing reads the current message only; history
+- [x] R2.3 (Phase 4) Routing reads the current message only; history
       gives the v3 router categorical previous planes/families (R2-1,
       R2-2).
-- [ ] R2.4 (Phase 4) No chat text commits; legacy confirmations only for
+- [x] R2.4 (Phase 4) No chat text commits; legacy confirmations only for
       unmigrated tools (R2-3).
-- [ ] R2.5 (Phase 4) Typed `refs` with the closed vocabulary, store-time
+- [x] R2.5 (Phase 4) Typed `refs` with the closed vocabulary, store-time
       validation and use-time re-checks (R2-4).
-- [ ] R2.6 (Phase 4) Query and workspace summaries without result data
+- [x] R2.6 (Phase 4) Query and workspace summaries without result data
       (R2-5).
-- [ ] R2.7 (Phase 5) WebUI sends the conversation id on every turn;
+- [~] R2.7 (Phase 5) WebUI sends the conversation id on every turn;
       resume shows attachments, expired attachments and the pending
       change set (R2-6).
 - [ ] R2.8 Acceptance 80–93.
+
+## Gate record — Phases 1–5 (2026-12-13)
+
+Dispatch: the owner's instruction of 2026-12-13 ("Avvia subito
+l'implementazione altrimenti non riesco a testare una UX sufficientemente
+completa"), read as Phases 1–5 with Revision 2.  Phase 3b (3.6,
+persistent streaming) and Phase 6 (summaries, retention and purge jobs,
+operational acceptance) are not dispatched and not done.
+
+Commits (all on the current local branches, not pushed):
+
+| Phase | Repository (branch) | Commit |
+|---|---|---|
+| 1 | retriva-core (campaigns_support) | `ed7a5b054140ab28e26c3c5d8fce844c4759357b` |
+| 2 | retriva-core (campaigns_support) | `52673c3a0e1ee2bc6251006e567e2f3828de1d6b` |
+| 2 | retriva-gateway (crm-assistant) | `0e38d429af0ed93867d94f06a205a0db756ba5f0` |
+| 3 | retriva-core (campaigns_support) | `8c6b79461f0c0bcb2acba60abafc5d9801c1899c` |
+| 3 | retriva-gateway (crm-assistant) | `cb15d4e314eb2b711a87bb3d381e5f99d35e8ab0` |
+| 4 | retriva-gateway (crm-assistant) | `5b1382da3725d234a416c49de458a4202aa16597` |
+| 5 | retriva-gateway (crm-assistant) | `a8eeeab40f52b5914b88be02b1184f134d86a1ad` (stored citation fields) |
+| 5 | retriva-webui (crm-assistant) | `2141782ae5e9f8c1981f49f4d8b9e4d0ea35c508` |
+
+Tests:
+
+- Core: `tests/test_chat_history_postgres.py` 18, `test_chat_history_api.py`
+  7, `test_chat_history_rag.py` 5, all pass.  Full suite after Phase 1:
+  1578 passed, 23 failed, 13 errors, the same as the baseline
+  (Qdrant, OpenAI and bilingual tests); the 4 `test_openai_api` failures
+  predate Phase 3 (checked on the stashed tree).
+- Gateway: `test_conversations_api.py` 14, `test_conversation_history.py`
+  15, `test_conversation_agent_safety.py` 8.  Full suite after Phase 4:
+  1851 passed, 11 failed; the 11 predate this work (8 eval recordings,
+  `test_kbs_list_translates_core_response_to_webui_shape`,
+  `test_speech_placeholder`, `test_verification.py::test_assertions`).
+- WebUI: `Conversations.test.tsx` 7.  Full suite 163 passed, 5 failed;
+  the 5 predate this work (formatting, IngestionLanding, status-mapper).
+  tsc clean; eslint without errors in the changed files.
+
+Revision 2 items:
+
+- R2-1/R2-2: the router reads the current message; in persistent turns
+  the v3 router's previous planes and families come from the stored
+  categorical `turn_context` of the last answer.
+- R2-3: the history notice forbids confirming, approving or committing
+  from chat text; a "yes" yields at most a new proposal or the panel.
+  The existing confirmation flows are unchanged and keyed by the
+  session id, which is now the conversation id (4.2).
+- R2-4: references are typed with the closed vocabulary and capped at
+  20 per tool call.
+- R2-5: query and workspace summaries keep views, counts and truncation
+  only.
+- R2-6/R2-7: the conversation id is the session id of attachments,
+  change sets and derived files.  On resume the WebUI shows the pending
+  change set and the derived files.  It does not yet list the
+  conversation's earlier attachments or mark expired ones, so R2.7
+  stays partial.
+- R2-7 (profile): `CHAT_HISTORY_DEV_SINGLE_USER` with
+  `CHAT_HISTORY_DEV_PRINCIPAL` (default `local-owner`).  The gateway
+  refuses to start unless `RETRIVA_DEPLOYMENT_PROFILE=development`
+  (default `production`).  Readiness reports `owner_mode`.
+- R2.8 (acceptance 80–93): not run; it needs the cust_0007 rollout and
+  the owner walkthrough.
+
+Deviations and interpretations:
+
+1. The deployment marker of R2-7 is named
+   `RETRIVA_DEPLOYMENT_PROFILE`.
+2. The metadata filter mode is `soft|hard`, the existing chat
+   vocabulary, not `soft|strict` as in the OpenAPI sketch.
+3. The send response adds `presentation` (citations, routing, error
+   detail) and `history_manifest` (additive).
+4. `reset-context` supports `clear_history` and `new_conversation`; no
+   `summary_only` without Phase 6.
+5. Store-time reference validation is provenance.  References are taken
+   only from the same turn's trusted tool results; the tool that uses
+   one later authorizes it again.
+6. The store adds `chat.context_resets` and more retention-event
+   actions (idempotent_replay, idempotency_conflict, lease_expired).
+   Core has no `audit.events`, so `chat.retention_events` is the audit
+   trail.
+7. In plain RAG a clarification is asked only for a bare follow-up
+   without an antecedent; other follow-ups are rewritten
+   deterministically.
+8. The 12-message window, the 25%/8000-token budget, 90-day retention
+   and 30-day purge grace follow the spec.  `purge_after` is set, but
+   the purge job is Phase 6.
+
+Rollout: not done.  Running this on cust_0007 needs
+`CHAT_HISTORY_ENABLED=true` on Core and Gateway,
+`CHAT_HISTORY_DEV_SINGLE_USER=true` and
+`RETRIVA_DEPLOYMENT_PROFILE=development` on the gateway, then the image
+rebuild and the `core.chat` V001 migration.
+
