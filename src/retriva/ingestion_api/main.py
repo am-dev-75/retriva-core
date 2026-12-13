@@ -170,6 +170,8 @@ app.include_router(v2_sessions.router)
 # Spec 052: change sets (answers 404 unless CHANGE_SETS_ENABLED).
 from retriva.change_sets.api import router as _change_sets_router  # noqa: E402
 app.include_router(_change_sets_router)
+from retriva.chat_history.api import router as _chat_store_router  # noqa: E402
+app.include_router(_chat_store_router)
 
 # Spec 053 / ADR-052: data views and read-only queries for the assistant.
 # Every route answers 404 unless DATA_QUERY_ENABLED is set.

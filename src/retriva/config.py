@@ -324,6 +324,14 @@ class Settings(BaseSettings):
     # Run the expiration sweeper on API startup (best-effort cleanup).
     session_sweep_on_startup: bool = True
 
+    # ── Persistent conversations (Spec 042; ADR-046) ────────────────────
+    # When False (default), the /api/v2/chat-store routes answer 404 and
+    # nothing reads or writes the chat schema.  The Gateway's
+    # CHAT_HISTORY_ENABLED must be on too.
+    chat_history_enabled: bool = False
+    # Default retention for new conversations, in days (1..365, D-3).
+    chat_history_retention_days: int = 90
+
     # ── Change sets (Spec 052; ADR-051) ──────────────────────────────────
     # When False (default), the /api/v2/change-sets routes answer 404 and
     # nothing reads or writes the change-set store.
