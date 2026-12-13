@@ -1088,6 +1088,29 @@ specifications:
       transaction, committed by a person through change sets, audited
       with before and after rows; companion ADR-053
 
+  - number: "057"
+    title: >-
+      Complete merge of two organizations from chat
+    repository: retriva-core
+    path: specs/057-complete-organization-merge
+    status: proposed
+    allocated: "2026-12-13"
+    notes: >-
+      allocated in the single project-wide specification sequence per
+      Constitution v1.2 §43 before first presentation as PROPOSED;
+      verified next free number after Spec 056 by registry and
+      filesystem sweep across all repositories (no other 057-* spec
+      directory); owner acceptance reserved and implementation NOT
+      AUTHORIZED; from the owner request of 2026-12-13 to clean up
+      duplicate organizations from chat: one declared operation
+      crm.merge_organizations that moves every current row of the
+      duplicate to the survivor (ending equal rows), keeps history on
+      the MERGED record, refuses probably distinct legal entities
+      without an explicit confirmation, records a merge manifest, and
+      closes shallow merges (consistency check, merged_into removed
+      from Spec 056 generic writes); no companion ADR (an ADR-051
+      declared operation)
+
 adrs:
   - number: "001"
     title: Generic session attachment processing
