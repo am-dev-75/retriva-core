@@ -21,7 +21,7 @@ types, and nesting must not diverge.
 """
 
 from pydantic import BaseModel, Field
-from typing import List, Optional, Dict
+from typing import Literal, List, Optional, Dict
 import time
 import uuid
 
@@ -75,6 +75,26 @@ class ChatMessage(BaseModel):
 # Chat completions — request
 # ---------------------------------------------------------------------------
 
+class RetrivaHistoryTurn(BaseModel):
+    """One earlier turn of a persistent conversation (Spec 042 §10)."""
+    model_config = {"extra": "forbid"}
+    role: Literal["user", "assistant"]
+    content: str = Field(..., min_length=1, max_length=32768)
+
+
+class RetrivaHistory(BaseModel):
+    """Spec 042 §11 (Retriva extension, additive): set only by the
+    Gateway for a persistent turn.  ``retrieval_query`` replaces the
+    question for retrieval only; the answer still answers the user's
+    actual message.  ``prior_turns`` are untrusted conversational
+    context, never evidence."""
+    model_config = {"extra": "forbid"}
+    retrieval_query: Optional[str] = Field(None, min_length=1,
+                                           max_length=2000)
+    prior_turns: List[RetrivaHistoryTurn] = Field(default_factory=list,
+                                                  max_length=12)
+
+
 class ChatCompletionRequest(BaseModel):
     model: str = Field(..., description="Model identifier (accepted but ignored)")
     messages: List[ChatMessage] = Field(..., min_length=1)
@@ -93,6 +113,10 @@ class ChatCompletionRequest(BaseModel):
     )
     tool_choice: Optional[object] = Field(
         None, description="OpenAI tool_choice ('auto' | 'none' | specific)"
+    )
+    # Spec 042 (additive): absent on every stateless request.
+    retriva_history: Optional[RetrivaHistory] = Field(
+        None, description="Persistent-conversation context (Gateway only)"
     )
 
 

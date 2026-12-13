@@ -261,14 +261,28 @@ async def _handle_non_streaming(
             answer = await run_in_threadpool(ask_question_without_retrieval, question)
             result = {"answer": answer, "retrieved_chunks": []}
         else:
-            result = await run_in_threadpool(
-                ask_question, 
-                question, 
-                settings.retriever_top_k, 
-                request.metadata_filters, 
-                request.metadata_filter_mode,
-                request.kb_ids
-            )
+            history = request.retriva_history
+            if history is None:
+                result = await run_in_threadpool(
+                    ask_question,
+                    question,
+                    settings.retriever_top_k,
+                    request.metadata_filters,
+                    request.metadata_filter_mode,
+                    request.kb_ids
+                )
+            else:
+                # Spec 042 §11: persistent turn (Gateway only).
+                result = await run_in_threadpool(
+                    ask_question,
+                    question,
+                    settings.retriever_top_k,
+                    request.metadata_filters,
+                    request.metadata_filter_mode,
+                    request.kb_ids,
+                    history.retrieval_query,
+                    [t.model_dump() for t in history.prior_turns],
+                )
     except Exception as e:
         logger.error(f"QA pipeline error: {e}")
         raise HTTPException(
