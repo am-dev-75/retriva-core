@@ -81,3 +81,25 @@ def test_capabilities_route_carries_the_object(monkeypatch):
         "data_query": "disabled", "workspace": "disabled",
         "valid_views": None, "invalid_views": None}
     assert "knowledge_metadata" in body
+
+
+def test_capabilities_route_carries_write_readiness(monkeypatch):
+    """Spec 056: the write keys reach the client when enabled."""
+    from types import SimpleNamespace
+
+    from retriva.config import settings
+    from retriva.data_access import write_service
+    from retriva.ingestion_api.routers import v2_discovery
+    monkeypatch.setattr(settings, "data_query_enabled", False)
+    monkeypatch.setattr(settings, "workspace_enabled", False)
+    monkeypatch.setattr(settings, "data_write_enabled", True)
+    monkeypatch.setattr(write_service, "get_write_service",
+                        lambda: SimpleNamespace(status=lambda: {
+                            "writer_configured": True, "validated": True,
+                            "valid_tables": 7, "invalid_tables": {}}))
+    app = FastAPI()
+    app.include_router(v2_discovery.router)
+    body = TestClient(app).get("/api/v2/capabilities").json()
+    assert body["data_capabilities"]["data_write"] == "enabled"
+    assert body["data_capabilities"]["valid_writable_tables"] == 7
+

@@ -15,7 +15,7 @@
 from typing import Literal, Optional
 
 from fastapi import APIRouter
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, ConfigDict, model_validator
 from retriva.config import VERSION
 
 router = APIRouter(prefix="/api/v2", tags=["v2-discovery"])
@@ -47,6 +47,20 @@ class DataCapabilitiesReadiness(BaseModel):
     workspace: Literal["enabled", "disabled", "degraded"]
     valid_views: Optional[int] = None
     invalid_views: Optional[list[str]] = None
+
+    # Spec 056: data_write, valid_writable_tables and
+    # invalid_writable_tables are present only while DATA_WRITE_ENABLED
+    # (declared as extras so the flag-off object keeps its exact keys).
+    model_config = ConfigDict(extra="allow")
+
+    @model_validator(mode="after")
+    def _only_known_extras(self):
+        allowed = {"data_write", "valid_writable_tables",
+                   "invalid_writable_tables"}
+        unknown = set(self.model_extra or {}) - allowed
+        if unknown:
+            raise ValueError(f"unexpected readiness keys: {sorted(unknown)}")
+        return self
 
 
 class V2Capabilities(BaseModel):
