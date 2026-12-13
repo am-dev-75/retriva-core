@@ -1,9 +1,10 @@
 # Spec 057 — Resolving Duplicate Organizations from Chat: Merge, Delete, Archive or Keep Distinct
 
-- **Status:** PROPOSED — 2026-12-13, revised twice the same day: the
-  person decides how each duplicate is handled; an organization can be
-  archived (kept with its history, ignored by future operations).
-  Owner acceptance reserved; implementation NOT AUTHORIZED.
+- **Status:** ACCEPTED — 2026-12-13, by the owner, at the proposed
+  defaults of every open point (OP-1 to OP-8). Phases 1–2 are
+  authorized; Phase 3 (rollout on `cust_0007`) is owner-reserved.
+  (Proposed and revised twice the same day: the person decides how each
+  duplicate is handled; archiving added.)
 - **Applies:** ADR-051 / Spec 052 (change sets: declared operations,
   preview, commit by a person), Spec 054 (organization edits),
   Spec 056 / ADR-053 (generic writes). No new ADR: the three actions are
