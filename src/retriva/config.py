@@ -344,6 +344,17 @@ class Settings(BaseSettings):
     data_query_byte_cap: int = 32 * 1024
     data_query_save_row_cap: int = 50_000
 
+    # ── Generic data writes (Spec 056; ADR-053) ──────────────────────────
+    # When False (default), the data.write_sql operation is not
+    # registered, the gateway offers no tool and no writer connection is
+    # opened.  It also needs RETRIVA_PG_AGENT_WRITER_PASSWORD(_FILE) and
+    # DATA_QUERY_ENABLED (writes are described through describe_data).
+    # The permission data:WRITE comes from the Spec 052 default role.
+    data_write_enabled: bool = False
+    data_write_statement_timeout_ms: int = 10_000
+    data_write_max_rows_per_item: int = 200
+    data_write_max_rows_per_change_set: int = 1_000
+
     # ── Workspace: sandboxed Python over session files (Spec 053 §7) ─────
     # When False (default), /api/v2/workspace answers 404.  The runner is
     # the separate retriva-workspace container, reachable only from Core

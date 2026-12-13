@@ -18,14 +18,17 @@ DATA_ACCESS_SQL_DIR = Path(__file__).resolve().parent / "sql"
 
 
 def data_access_provider() -> SqlMigrationProvider:
-    """The query audit (V001) and the workspace run records (V002):
-    schema, tables, forced RLS and grants."""
+    """The query audit (V001), the workspace run records (V002) and
+    the generic-write capture and audit (V003, Spec 056): schema,
+    tables, functions, forced RLS and grants."""
     return SqlMigrationProvider(
         provider_id=CORE_PROVIDER_ID,
         stream_id=DATA_ACCESS_STREAM_ID,
         sql_dir=DATA_ACCESS_SQL_DIR,
         dependencies=("core.platform",),
-        required_roles=("retriva_migrator", "retriva_core"),
+        required_roles=("retriva_migrator", "retriva_core",
+                        "retriva_data_write_capture",
+                        "retriva_agent_data_derive"),
     )
 
 

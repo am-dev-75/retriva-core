@@ -65,12 +65,25 @@ def data_status(request: Request):
     return get_query_service().status()
 
 
+def _writes_enabled() -> bool:
+    from retriva.config import settings
+    return bool(settings.data_write_enabled)
+
+
 @router.get("/views")
 def list_views(request: Request):
     _enabled()
     principal = _principal(request)
     try:
-        return get_query_service().list_views(principal)
+        out = get_query_service().list_views(principal)
+        if _writes_enabled():
+            # Spec 056 §7: the writable tables, so the model writes
+            # valid statements (details through /views/{table}).
+            from retriva.data_access.write_service import get_write_service
+            out["writable_tables"] = [
+                {k: t[k] for k in ("name", "description", "statements")}
+                for t in get_write_service().list_tables(principal)]
+        return out
     except DataAccessError as err:
         return _error(err)
 
@@ -80,6 +93,11 @@ def describe_view(name: str, request: Request):
     _enabled()
     principal = _principal(request)
     try:
+        if _writes_enabled():
+            from retriva.data_access.write_service import get_write_service
+            for table in get_write_service().list_tables(principal):
+                if table["name"] == name:
+                    return dict(table, writable=True)
         return get_query_service().describe_view(principal, name)
     except DataAccessError as err:
         return _error(err)

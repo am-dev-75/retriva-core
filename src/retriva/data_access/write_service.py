@@ -1,0 +1,583 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Generic writes: preview and commit of ``data.write_sql`` (Spec 056 §6;
+ADR-053).
+
+One execution path serves both steps:
+
+1. connect as ``retriva_agent_writer``; set the data tenant, the write id
+   (``app.data_write_item``), the actor and the statement timeout for
+   this transaction only;
+2. ``SET LOCAL ROLE retriva_agent_data_write`` and run the checked
+   statement: the role's column grants and forced RLS bound it (W-2,
+   W-3);
+3. ``SET LOCAL ROLE retriva_agent_data_derive``: read the rows the
+   capture trigger recorded, let the module derive its normalized
+   columns, read the captures again;
+4. compose one change per row (first ``before``, last ``after``) and
+   digest them without the volatile and stamped columns.
+
+``prepare`` then rolls back: nothing persists, the captures included.
+``apply`` commits only when the digest equals the one previewed (W-4),
+writing the audit row in the same transaction (W-6).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import time
+import uuid
+from dataclasses import dataclass
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, \
+    Tuple
+
+from retriva.data_access import views as view_catalog
+from retriva.data_access import writes as catalog
+from retriva.data_access.errors import DataAccessError
+from retriva.data_access.service import _json_value, data_tenant
+from retriva.data_access.sqlcheck import CheckedWrite, check_write
+from retriva.logger import get_logger
+
+_log = get_logger(__name__)
+
+WRITE_PERMISSION = "data:WRITE"
+_MAX_PURPOSE = 200
+PermissionCheck = Callable[[str, str], bool]
+
+
+@dataclass(frozen=True)
+class WriteLimits:
+    statement_timeout_ms: int = 10_000
+    max_rows_per_item: int = 200
+    max_rows_per_change_set: int = 1_000
+
+
+@dataclass
+class Execution:
+    write_id: str
+    checked: CheckedWrite
+    tenant: str
+    changes: List[Dict[str, Any]]
+    digest: str
+
+
+def _new_write_id() -> str:
+    return "w_" + uuid.uuid4().hex
+
+
+def _map_write_error(exc: Exception) -> DataAccessError:
+    import psycopg2.errors as pgerr
+    first = (str(getattr(exc, "pgerror", None) or exc).strip()
+             .splitlines() or [""])[0][:300]
+    if isinstance(exc, pgerr.UniqueViolation):
+        return DataAccessError(
+            "UNIQUE_VIOLATION", f"{first} (another row already holds this "
+            "value; read it with query_data)")
+    if isinstance(exc, pgerr.ForeignKeyViolation):
+        return DataAccessError("FOREIGN_KEY_VIOLATION", first)
+    if isinstance(exc, (pgerr.CheckViolation, pgerr.NotNullViolation)):
+        return DataAccessError("CHECK_VIOLATION", first)
+    if isinstance(exc, pgerr.QueryCanceled):
+        return DataAccessError(
+            "TIMEOUT", "the statement ran longer than the time limit; "
+            "narrow its WHERE")
+    if isinstance(exc, pgerr.InsufficientPrivilege):
+        return DataAccessError(
+            "NOT_PERMITTED", f"{first} (only the declared columns of the "
+            "writable tables can be written)")
+    if isinstance(exc, pgerr.UndefinedColumn):
+        return DataAccessError("SYNTAX_ERROR",
+                               f"{first} (see describe_data)")
+    if isinstance(exc, pgerr.SyntaxError):
+        return DataAccessError("SYNTAX_ERROR", first)
+    if isinstance(exc, pgerr.RaiseException):
+        # A module trigger refused the change (for example an immutable
+        # or append-only row).
+        return DataAccessError("CHECK_VIOLATION", first)
+    return DataAccessError("QUERY_FAILED", first or type(exc).__name__)
+
+
+def _key_of(table: catalog.WritableTable,
+            row: Optional[Mapping[str, Any]]) -> Optional[Tuple]:
+    if row is None:
+        return None
+    return tuple(row.get(k) for k in table.key)
+
+
+def compose(raw: Sequence[Mapping[str, Any]],
+            tables: Mapping[str, catalog.WritableTable]
+            ) -> List[Dict[str, Any]]:
+    """One change per (table, key): the first ``before`` and the last
+    ``after``.  A row inserted then deleted in the same statement
+    disappears.  A table with no declaration (a cascade into a table the
+    assistant cannot write) is still shown, keyed by its whole row."""
+    order: List[Tuple[str, Tuple]] = []
+    grouped: Dict[Tuple[str, Tuple], Dict[str, Any]] = {}
+    for change in raw:
+        name = change["table_name"]
+        table = tables.get(name)
+        before = change.get("row_before")
+        after = change.get("row_after")
+        if table is not None:
+            key = _key_of(table, after if after is not None else before)
+        else:
+            key = (json.dumps(after if after is not None else before,
+                              sort_keys=True, default=str),)
+        ident = (name, key)
+        current = grouped.get(ident)
+        if current is None:
+            grouped[ident] = {"table": name, "first_op": change["operation"],
+                              "last_op": change["operation"],
+                              "before": before, "after": after}
+            order.append(ident)
+        else:
+            current["last_op"] = change["operation"]
+            current["after"] = after
+    out: List[Dict[str, Any]] = []
+    for ident in order:
+        g = grouped[ident]
+        if g["first_op"] == "INSERT":
+            if g["last_op"] == "DELETE":
+                continue
+            op = "INSERT"
+        elif g["last_op"] == "DELETE":
+            op = "DELETE"
+        else:
+            op = "UPDATE"
+        out.append({"table": g["table"], "operation": op,
+                    "before": g["before"] if op != "INSERT" else None,
+                    "after": g["after"] if op != "DELETE" else None})
+    return out
+
+
+def _stable(table: Optional[catalog.WritableTable],
+            row: Optional[Mapping[str, Any]], *, inserted: bool
+            ) -> Optional[Dict[str, Any]]:
+    if row is None:
+        return None
+    if table is None:
+        return dict(row)
+    drop = set(table.volatile) | set(table.stamped)
+    if inserted:
+        drop |= set(table.key)
+    return {k: v for k, v in row.items() if k not in drop}
+
+
+def digest_changes(changes: Sequence[Mapping[str, Any]],
+                   tables: Mapping[str, catalog.WritableTable]) -> str:
+    """SHA-256 over the composed changes without the values a re-run
+    changes by itself (generated ids, timestamps, provenance stamps)."""
+    material = []
+    for c in changes:
+        table = tables.get(c["table"])
+        inserted = c["operation"] == "INSERT"
+        material.append({
+            "table": c["table"], "operation": c["operation"],
+            "before": _stable(table, c["before"], inserted=False),
+            "after": _stable(table, c["after"], inserted=inserted)})
+    material.sort(key=lambda m: json.dumps(m, sort_keys=True, default=str))
+    return hashlib.sha256(json.dumps(
+        material, sort_keys=True, separators=(",", ":"), default=str
+    ).encode()).hexdigest()
+
+
+def preview_rows(changes: Sequence[Mapping[str, Any]],
+                 tables: Mapping[str, catalog.WritableTable]
+                 ) -> List[Dict[str, Any]]:
+    """Row-by-row view for the person who commits: the key and, per
+    column, before → after (only changed columns for an UPDATE; every
+    non-empty column for an INSERT or DELETE).  Volatile columns are
+    left out; stamped ones are shown."""
+    rows: List[Dict[str, Any]] = []
+    for c in changes:
+        table = tables.get(c["table"])
+        volatile = set(table.volatile) if table else set()
+        before = c["before"] or {}
+        after = c["after"] or {}
+        source = after if c["operation"] != "DELETE" else before
+        key = ({k: _json_value(source.get(k)) for k in table.key}
+               if table else {})
+        cols = []
+        for column in sorted(set(before) | set(after)):
+            if column in volatile or column == "tenant_id":
+                continue
+            b, a = before.get(column), after.get(column)
+            if c["operation"] == "UPDATE" and b == a:
+                continue
+            if c["operation"] != "UPDATE" and (a if c["operation"] ==
+                                               "INSERT" else b) is None:
+                continue
+            cols.append({"column": column, "before": _json_value(b),
+                         "after": _json_value(a)})
+        rows.append({"table": c["table"], "operation": c["operation"],
+                     "key": key, "columns": cols})
+    return rows
+
+
+class WriteService:
+    """Process-wide; stateless apart from configuration."""
+
+    def __init__(self, platform_settings, *, limits: WriteLimits,
+                 can: PermissionCheck,
+                 pending_rows: Optional[Callable[[str, str], int]] = None,
+                 connect: Optional[Callable[[str], Any]] = None) -> None:
+        self._settings = platform_settings
+        self._limits = limits
+        self._can = can
+        self._pending_rows = pending_rows
+        self._connect_override = connect
+
+    # -- connections and catalog -------------------------------------------
+
+    def _connect(self, role: str):
+        if self._connect_override is not None:
+            return self._connect_override(role)
+        import psycopg2
+        return psycopg2.connect(**self._settings.connection_kwargs(role))
+
+    def writer_configured(self) -> bool:
+        if self._connect_override is not None:
+            return True
+        return self._settings.has_password("agent_writer")
+
+    def ensure_validated(self) -> None:
+        if catalog.is_validated():
+            return
+        conn = self._connect("core")
+        try:
+            invalid = catalog.validate_writable_tables(
+                conn, catalog.declared_tables())
+        finally:
+            conn.close()
+        for name, reason in sorted(invalid.items()):
+            _log.warning("writable table excluded: table=%s reason=%s",
+                         name, reason)
+        catalog.set_validation_result(invalid)
+
+    def _tables(self) -> Dict[str, catalog.WritableTable]:
+        self.ensure_validated()
+        return {t.name: t for t in catalog.valid_tables()}
+
+    def list_tables(self, principal: str) -> List[Dict[str, Any]]:
+        if not self._can(principal, WRITE_PERMISSION):
+            return []
+        return [t.detail() for t in self._tables().values()]
+
+    def status(self) -> Dict[str, Any]:
+        out: Dict[str, Any] = {"writer_configured": self.writer_configured()}
+        try:
+            self.ensure_validated()
+            out["validated"] = True
+        except Exception as exc:  # noqa: BLE001
+            out["validated"] = False
+            out["error"] = type(exc).__name__
+        out["declared_tables"] = len(catalog.declared_tables())
+        out["valid_tables"] = len(catalog.valid_tables())
+        out["invalid_tables"] = catalog.invalid_tables()
+        return out
+
+    # -- the shared execution ------------------------------------------------
+
+    def _check(self, sql_text: str, principal: str) -> CheckedWrite:
+        tables = self._tables()
+        view_catalog_valid = view_catalog.valid_views()
+        if not view_catalog.is_validated():
+            from retriva.data_access.service import get_query_service
+            try:
+                get_query_service().ensure_validated()
+            except Exception:  # noqa: BLE001 — views are optional here
+                pass
+            view_catalog_valid = view_catalog.valid_views()
+        permitted = {v.name: v for v in view_catalog_valid
+                     if self._can(principal, v.read_permission)}
+        refused = {v.name: v for v in view_catalog_valid
+                   if v.name not in permitted}
+        return check_write(sql_text, writable=tables, permitted=permitted,
+                           not_permitted=refused)
+
+    def _tenant(self, checked: CheckedWrite, core_tenant: str) -> str:
+        table = self._tables()[checked.table]
+        # The module's tenant resolver (as for its views).
+        return data_tenant([f"{table.module}.x"] + list(checked.views),
+                           core_tenant)
+
+    def _execute(self, cur, checked: CheckedWrite, tenant: str,
+                 write_id: str, actor: str) -> Execution:
+        from retriva.infrastructure.postgres.tenant import (
+            set_tenant_context,
+        )
+        tables = self._tables()
+        set_tenant_context(cur, tenant)
+        cur.execute(
+            "SELECT set_config('app.data_write_item', %s, true), "
+            "set_config('app.data_write_actor', %s, true), "
+            "set_config('statement_timeout', %s, true)",
+            (write_id, actor[:256],
+             str(int(self._limits.statement_timeout_ms))))
+        cur.execute("SET LOCAL ROLE " + catalog.AGENT_DATA_WRITE_ROLE)
+        cur.execute(checked.sql)
+        cur.execute("SET LOCAL ROLE " + catalog.AGENT_DATA_DERIVE_ROLE)
+        raw = self._captured(cur, write_id)
+        self._derive(cur, compose(raw, tables), tables)
+        raw = self._captured(cur, write_id)
+        changes = compose(raw, tables)
+        return Execution(write_id=write_id, checked=checked, tenant=tenant,
+                         changes=changes,
+                         digest=digest_changes(changes, tables))
+
+    @staticmethod
+    def _captured(cur, write_id: str) -> List[Dict[str, Any]]:
+        cur.execute(
+            "SELECT table_name, operation, row_before, row_after "
+            "FROM data_access.write_row_changes WHERE write_id = %s "
+            "ORDER BY change_seq", (write_id,))
+        return [{"table_name": r[0], "operation": r[1],
+                 "row_before": r[2], "row_after": r[3]}
+                for r in cur.fetchall()]
+
+    @staticmethod
+    def _derive(cur, changes: Sequence[Mapping[str, Any]],
+                tables: Mapping[str, catalog.WritableTable]) -> None:
+        """Replace the derived columns of every inserted or updated row
+        with the module's own values (placeholders after an INSERT,
+        stale values after an UPDATE of their source)."""
+        from psycopg2 import sql as pgsql
+        for c in changes:
+            table = tables.get(c["table"])
+            if table is None or not table.derived or c["after"] is None:
+                continue
+            wanted = table.derive(c["after"]) or {}
+            updates = {k: v for k, v in wanted.items()
+                       if k in table.derived and c["after"].get(k) != v}
+            if not updates:
+                continue
+            schema, name = table.name.split(".", 1)
+            assignments = pgsql.SQL(", ").join(
+                pgsql.SQL("{} = %s").format(pgsql.Identifier(k))
+                for k in updates)
+            where = pgsql.SQL(" AND ").join(
+                pgsql.SQL("{} = %s").format(pgsql.Identifier(k))
+                for k in table.key)
+            cur.execute(pgsql.SQL("UPDATE {}.{} SET {} WHERE {}").format(
+                pgsql.Identifier(schema), pgsql.Identifier(name),
+                assignments, where),
+                list(updates.values()) + [c["after"][k] for k in table.key])
+
+    def _run(self, checked: CheckedWrite, tenant: str, write_id: str,
+             actor: str, *, keep: Optional[Callable[[Any, Execution],
+                                                    None]] = None
+             ) -> Execution:
+        if not self.writer_configured():
+            raise DataAccessError("UNAVAILABLE", "generic writes are not "
+                                  "configured on this deployment")
+        try:
+            conn = self._connect("agent_writer")
+        except Exception as exc:
+            _log.warning("agent writer connection failed: %s",
+                         type(exc).__name__)
+            raise DataAccessError(
+                "UNAVAILABLE", "the data source is not reachable now") \
+                from None
+        try:
+            conn.autocommit = False
+            with conn.cursor() as cur:
+                try:
+                    execution = self._execute(cur, checked, tenant,
+                                              write_id, actor)
+                    if keep is not None:
+                        keep(cur, execution)
+                except DataAccessError:
+                    conn.rollback()
+                    raise
+                except Exception as exc:
+                    conn.rollback()
+                    raise _map_write_error(exc) from None
+            if keep is None:
+                conn.rollback()     # a preview never persists anything
+            else:
+                conn.commit()
+            return execution
+        finally:
+            conn.close()
+
+    def _bound(self, execution: Execution) -> None:
+        count = len(execution.changes)
+        if count == 0:
+            raise DataAccessError(
+                "NO_ROWS_MATCHED", "the statement changes no row; check "
+                "the WHERE with query_data")
+        if count > self._limits.max_rows_per_item:
+            raise DataAccessError(
+                "TOO_MANY_ROWS", f"the statement changes {count} rows; at "
+                f"most {self._limits.max_rows_per_item} per change — split "
+                "it with a narrower WHERE")
+
+    # -- prepare (preview) and apply (commit) --------------------------------
+
+    def preview(self, *, sql: str, purpose: str, core_tenant: str,
+                principal: str, session_id: str) -> Dict[str, Any]:
+        purpose = (purpose or "").strip()[:_MAX_PURPOSE]
+        if not purpose:
+            raise DataAccessError("SYNTAX_ERROR", "state the purpose of the "
+                                  "change in one line")
+        checked = self._check(sql, principal)
+        tenant = self._tenant(checked, core_tenant)
+        execution = self._run(checked, tenant, _new_write_id(), principal)
+        self._bound(execution)
+        if self._pending_rows is not None:
+            already = int(self._pending_rows(core_tenant, session_id) or 0)
+            total = already + len(execution.changes)
+            if total > self._limits.max_rows_per_change_set:
+                raise DataAccessError(
+                    "TOO_MANY_ROWS", f"the pending changes would touch "
+                    f"{total} rows; at most "
+                    f"{self._limits.max_rows_per_change_set} per change "
+                    "set — commit or remove some first")
+        tables = self._tables()
+        counts: Dict[str, Dict[str, int]] = {}
+        for c in execution.changes:
+            per = counts.setdefault(c["table"], {"inserted": 0, "updated": 0,
+                                                 "deleted": 0})
+            per[{"INSERT": "inserted", "UPDATE": "updated",
+                 "DELETE": "deleted"}[c["operation"]]] += 1
+        warnings: List[str] = []
+        for name, table in tables.items():
+            mine = [c for c in execution.changes if c["table"] == name]
+            if mine and table.warn is not None:
+                warnings.extend(table.warn(mine))
+        deleted = sum(p["deleted"] for p in counts.values())
+        if deleted:
+            warnings.append(f"deletes {deleted} row(s); the audit keeps "
+                            "their last values")
+        return {
+            "checked": checked,
+            "digest": execution.digest,
+            "row_count": len(execution.changes),
+            "counts": counts,
+            "rows": preview_rows(execution.changes, tables),
+            "warnings": warnings,
+            "purpose": purpose,
+        }
+
+    def commit(self, *, sql: str, purpose: str, core_tenant: str,
+               expected_digest: str, item_id: str, change_set_id: str,
+               proposer: str, committer: str, preview_hash: str
+               ) -> Tuple[str, Dict[str, Any]]:
+        """Returns ``(outcome, result)`` with outcome ``APPLIED`` or
+        ``STALE``; raises :class:`DataAccessError` on a refusal."""
+        checked = self._check(sql, committer)
+        tenant = self._tenant(checked, core_tenant)
+        previous = self._audited(tenant, item_id)
+        if previous is not None:
+            return "APPLIED", previous
+        write_id = _new_write_id()
+        stale = {"value": False}
+
+        def keep(cur, execution: Execution) -> None:
+            self._bound(execution)
+            if execution.digest != expected_digest:
+                stale["value"] = True
+                raise _Stale()
+            tables = sorted({c["table"] for c in execution.changes})
+            cur.execute(
+                "INSERT INTO data_access.write_audit (write_id, tenant_id, "
+                "item_id, change_set_id, proposer, committer, preview_hash, "
+                "sql_text, purpose, tables, row_count, digest) VALUES "
+                "(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                (execution.write_id, tenant, item_id[:64],
+                 change_set_id[:64], proposer[:256], committer[:256],
+                 preview_hash[:128], (sql or "").strip()[:20000],
+                 (purpose or "").strip()[:_MAX_PURPOSE] or "-", tables,
+                 len(execution.changes), execution.digest))
+
+        started = time.monotonic()
+        try:
+            execution = self._run(checked, tenant, write_id, committer,
+                                  keep=keep)
+        except DataAccessError:
+            if stale["value"]:
+                return "STALE", {"reason": "the rows changed since the "
+                                 "preview; propose the change again"}
+            raise
+        result = {"write_id": execution.write_id,
+                  "row_count": len(execution.changes),
+                  "tables": sorted({c["table"] for c in execution.changes})}
+        _log.info("generic write committed: write_id=%s tables=%s rows=%s "
+                  "duration_ms=%s", execution.write_id, result["tables"],
+                  result["row_count"],
+                  int((time.monotonic() - started) * 1000))
+        return "APPLIED", result
+
+    def _audited(self, tenant: str, item_id: str) -> Optional[Dict[str, Any]]:
+        """The result of an earlier commit of the same item (apply is
+        idempotent on the item id)."""
+        from retriva.infrastructure.postgres.tenant import (
+            set_tenant_context,
+        )
+        conn = self._connect("agent_writer")
+        try:
+            with conn.cursor() as cur:
+                set_tenant_context(cur, tenant)
+                cur.execute("SET LOCAL ROLE "
+                            + catalog.AGENT_DATA_DERIVE_ROLE)
+                cur.execute(
+                    "SELECT write_id, row_count, tables FROM "
+                    "data_access.write_audit WHERE item_id = %s",
+                    (item_id,))
+                row = cur.fetchone()
+            conn.rollback()
+        finally:
+            conn.close()
+        if row is None:
+            return None
+        return {"write_id": row[0], "row_count": row[1],
+                "tables": list(row[2]), "replayed": True}
+
+
+class _Stale(Exception):
+    """Internal: the commit's rows differ from the preview's."""
+
+
+# -- process singleton ---------------------------------------------------------
+
+_service: Optional[WriteService] = None
+
+
+def _pending_rows_in_open_set(core_tenant: str, session_id: str) -> int:
+    from retriva.change_sets.runtime import get_change_set_service
+    try:
+        cs = get_change_set_service().current(core_tenant, session_id)
+    except Exception:  # noqa: BLE001 — no open set
+        return 0
+    if cs is None:
+        return 0
+    return sum(int((i.preview or {}).get("row_count") or 0)
+               for i in cs.pending_items()
+               if i.operation_id == "data.write_sql")
+
+
+def get_write_service() -> WriteService:
+    global _service
+    if _service is None:
+        from retriva.change_sets.runtime import default_permissions
+        from retriva.change_sets.service import default_role_checker
+        from retriva.config import settings
+        from retriva.infrastructure.postgres.config import (
+            get_platform_settings,
+        )
+        _service = WriteService(
+            get_platform_settings(),
+            limits=WriteLimits(
+                statement_timeout_ms=settings.data_write_statement_timeout_ms,
+                max_rows_per_item=settings.data_write_max_rows_per_item,
+                max_rows_per_change_set=(
+                    settings.data_write_max_rows_per_change_set)),
+            can=default_role_checker(default_permissions(
+                settings.change_sets_default_permissions)),
+            pending_rows=_pending_rows_in_open_set)
+    return _service
+
+
+def reset_write_service() -> None:
+    global _service
+    _service = None

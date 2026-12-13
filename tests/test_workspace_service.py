@@ -50,7 +50,7 @@ def ws_db(pg_platform_stack):
     registry.register_core_stream(data_access_provider())
     result = framework_upgrade(registry, settings)
     assert [a["version"] for a in
-            result["core.data_access"][0]["applied"]] == [1, 2]
+            result["core.data_access"][0]["applied"]] == [1, 2, 3]
     return settings
 
 

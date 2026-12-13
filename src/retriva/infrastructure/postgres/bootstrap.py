@@ -71,6 +71,26 @@ _AGENT_READER_SETTINGS = (
 )
 _AGENT_READER_CONNECTION_LIMIT = 4
 
+#: Spec 056 / ADR-053: non-login owner of the write-capture trigger
+#: functions.  It holds only INSERT on the capture table, so the
+#: SECURITY DEFINER capture can record row changes and nothing else.
+WRITE_CAPTURE_ROLE = "retriva_data_write_capture"
+#: Spec 056: non-login group the generic write statement runs as.
+#: Module migrations grant it exactly the declared column-level
+#: INSERT/UPDATE, table-level DELETE and the SELECT a WHERE needs.
+AGENT_DATA_WRITE_ROLE = "retriva_agent_data_write"
+#: Spec 056: non-login group of the derivation and stamping step and of
+#: the write audit; module migrations grant it UPDATE on the derived
+#: columns only.
+AGENT_DATA_DERIVE_ROLE = "retriva_agent_data_derive"
+#: Role-level backstops of the writer login; the write service also
+#: sets its own statement timeout per transaction.
+_AGENT_WRITER_SETTINGS = (
+    ("statement_timeout", "15s"),
+    ("idle_in_transaction_session_timeout", "30s"),
+)
+_AGENT_WRITER_CONNECTION_LIMIT = 4
+
 
 @dataclass(frozen=True)
 class RoleSpec:
@@ -268,6 +288,36 @@ def provision_agent_reader(conn, settings) -> str:
     return "created" if role in summary.get("created", []) else "updated"
 
 
+def provision_agent_writer(conn, settings) -> str:
+    """Provision the assistant's generic-write login role (Spec 056 §4
+    W-2) when its password is configured.  ``NOINHERIT``: as itself it
+    holds nothing; the write service ``SET LOCAL ROLE``s into the write
+    group for the statement and into the derive group for derivation,
+    capture reads and the audit.  Returns ``"created"``, ``"updated"``
+    or ``"skipped"`` (no password: the capability is off)."""
+    role = settings.agent_writer_user
+    if not settings.has_password("agent_writer"):
+        _log.info("agent writer role not provisioned (no password "
+                  "configured; Spec 056 generic writes off)")
+        return "skipped"
+    summary = provision_roles(conn, [RoleSpec(
+        role_name=role,
+        password=settings.resolved_password("agent_writer"),
+        password_env=_password_env_names("agent_writer"))])
+    ident = sql.Identifier(role)
+    with conn.cursor() as cur:
+        cur.execute(sql.SQL(
+            "ALTER ROLE {} NOINHERIT NOBYPASSRLS CONNECTION LIMIT {}").format(
+                ident, sql.Literal(_AGENT_WRITER_CONNECTION_LIMIT)))
+        for name, value in _AGENT_WRITER_SETTINGS:
+            cur.execute(sql.SQL("ALTER ROLE {} SET {} = {}").format(
+                ident, sql.Identifier(name), sql.Literal(value)))
+        for group in (AGENT_DATA_WRITE_ROLE, AGENT_DATA_DERIVE_ROLE):
+            cur.execute(sql.SQL("GRANT {} TO {}").format(
+                sql.Identifier(group), ident))
+    return "created" if role in summary.get("created", []) else "updated"
+
+
 def restrict_database_create(conn, database: str,
                              migrator_role: str) -> None:
     """Only the migrator may create schemas in the application
@@ -327,6 +377,21 @@ def bootstrap_platform(settings) -> Dict:
         summary["agent_views_read"] = provision_nologin_role(
             conn, AGENT_VIEWS_READ_ROLE)
         summary["agent_reader"] = provision_agent_reader(conn, settings)
+        # Spec 056: the write groups and the capture owner always exist,
+        # so module migrations can grant to them whether or not the
+        # optional writer login is configured.  The write group reads
+        # catalog views (a WHERE may filter through them).
+        summary["data_write_capture"] = provision_nologin_role(
+            conn, WRITE_CAPTURE_ROLE, member_role=settings.migrator_user)
+        summary["agent_data_write"] = provision_nologin_role(
+            conn, AGENT_DATA_WRITE_ROLE)
+        summary["agent_data_derive"] = provision_nologin_role(
+            conn, AGENT_DATA_DERIVE_ROLE)
+        with conn.cursor() as cur:
+            cur.execute(sql.SQL("GRANT {} TO {}").format(
+                sql.Identifier(AGENT_VIEWS_READ_ROLE),
+                sql.Identifier(AGENT_DATA_WRITE_ROLE)))
+        summary["agent_writer"] = provision_agent_writer(conn, settings)
         restrict_database_create(
             conn, settings.database, settings.migrator_user)
     finally:

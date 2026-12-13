@@ -14,3 +14,10 @@ from retriva.data_access.views import (  # noqa: F401
     register_view,
     register_views,
 )
+# Spec 056: writable-table declarations for module extension hooks.
+from retriva.data_access.writes import (  # noqa: F401,E402
+    WritableColumn,
+    WritableTable,
+    register_writable_table,
+    register_writable_tables,
+)

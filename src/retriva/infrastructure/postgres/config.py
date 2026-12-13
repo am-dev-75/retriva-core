@@ -98,6 +98,10 @@ class PostgresPlatformSettings(BaseSettings):
     #: only when its password is configured (the capability is
     #: optional and off by default).
     agent_reader_user: str = "retriva_agent_reader"
+    #: Spec 056: the assistant's generic-write login role (previews and
+    #: commits of ``data.write_sql``).  Provisioned only when its
+    #: password is configured (the capability is off by default).
+    agent_writer_user: str = "retriva_agent_writer"
 
     # --- Credentials (env value or *_FILE secret indirection) ----------
     admin_password: SecretStr = SecretStr("")
@@ -108,6 +112,8 @@ class PostgresPlatformSettings(BaseSettings):
     core_password_file: str = ""
     agent_reader_password: SecretStr = SecretStr("")
     agent_reader_password_file: str = ""
+    agent_writer_password: SecretStr = SecretStr("")
+    agent_writer_password_file: str = ""
 
     # --- Pool bounds (synchronous psycopg2 stack) ----------------------
     pool_min_size: int = 1

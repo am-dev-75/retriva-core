@@ -176,6 +176,15 @@ app.include_router(_change_sets_router)
 from retriva.data_access.api import router as _data_access_router  # noqa: E402
 app.include_router(_data_access_router)
 
+# Spec 056 / ADR-053: the generic write operation joins the change-set
+# catalog only when DATA_WRITE_ENABLED is set (W-8).
+from retriva.config import settings as _settings_for_writes  # noqa: E402
+if _settings_for_writes.data_write_enabled:
+    from retriva.data_access.write_operation import (  # noqa: E402
+        register_write_operation,
+    )
+    register_write_operation()
+
 # Spec 053 §7: sandboxed Python over session files.  The route answers
 # 404 unless WORKSPACE_ENABLED is set.
 from retriva.workspace.api import router as _workspace_router  # noqa: E402

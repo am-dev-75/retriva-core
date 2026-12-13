@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import difflib
 from dataclasses import dataclass
-from typing import Dict, List, Mapping, Tuple
+from typing import Any, Dict, List, Mapping, Tuple
 
 import sqlglot
 from sqlglot import exp
@@ -233,3 +233,191 @@ def check_query(sql_text: str, *,
     return CheckedQuery(
         sql=f"SELECT * FROM ({rendered}) AS q LIMIT {limit}",
         views=tuple(used))
+
+
+# -- generic writes (Spec 056 §6.2) --------------------------------------------
+
+#: Clauses never allowed in a generic write (anywhere in the tree).
+_WRITE_FORBIDDEN_NAMES = (
+    "Merge", "Create", "Drop", "Alter", "AlterTable", "Command",
+    "TruncateTable", "Copy", "Into", "Lock", "Set", "Transaction", "Commit",
+    "Rollback", "Grant", "Revoke", "Use", "Pragma", "LoadData", "Analyze",
+    "Execute", "Declare", "Refresh", "Returning", "OnConflict",
+)
+_WRITE_FORBIDDEN: Tuple[type, ...] = tuple(
+    getattr(exp, n) for n in _WRITE_FORBIDDEN_NAMES if hasattr(exp, n))
+_DML_TYPES = (exp.Insert, exp.Update, exp.Delete)
+
+
+@dataclass(frozen=True)
+class CheckedWrite:
+    sql: str
+    statement: str            # INSERT | UPDATE | DELETE
+    table: str                # the declared writable table
+    columns: Tuple[str, ...]  # the columns the statement sets
+    views: Tuple[str, ...]    # catalog views it reads
+
+
+def _table_full_name(table: exp.Table) -> str:
+    return f"{str(table.db or '').lower()}.{str(table.name or '').lower()}"
+
+
+def check_write(sql_text: str, *, writable: Mapping[str, Any],
+                permitted: Mapping[str, ViewDeclaration],
+                not_permitted: Mapping[str, ViewDeclaration]
+                ) -> CheckedWrite:
+    """Validate one generic write and return the SQL to run (catalog
+    view names rewritten to their SQL views).  ``writable`` maps the
+    valid writable table names to their declarations.  These checks
+    give clear errors; the writer role's grants and forced RLS are the
+    boundary.  Raises :class:`DataAccessError`."""
+    text = (sql_text or "").strip().rstrip(";").strip()
+    if not text:
+        raise DataAccessError("SYNTAX_ERROR", "the statement is empty")
+    if len(text) > MAX_SQL_CHARS:
+        raise DataAccessError(
+            "SYNTAX_ERROR",
+            f"the statement is longer than {MAX_SQL_CHARS} characters")
+    try:
+        statements = [s for s in sqlglot.parse(text, read="postgres")
+                      if s is not None]
+    except ParseError as exc:
+        first: Dict = (exc.errors or [{}])[0]
+        raise DataAccessError(
+            "SYNTAX_ERROR",
+            f"could not parse the statement: "
+            f"{first.get('description') or exc} (line {first.get('line')},"
+            f" column {first.get('col')})",
+            position=first.get("col")) from None
+    if len(statements) != 1:
+        raise DataAccessError(
+            "NOT_A_WRITE", "send exactly one INSERT, UPDATE or DELETE "
+            "statement (no ';'-separated list)")
+    tree = statements[0]
+    if not isinstance(tree, _DML_TYPES):
+        raise DataAccessError(
+            "NOT_A_WRITE", "a generic write is one INSERT, UPDATE or "
+            "DELETE; read data with query_data")
+    statement = type(tree).__name__.upper()
+    bad = tree.find(*_WRITE_FORBIDDEN) if _WRITE_FORBIDDEN else None
+    if bad is not None:
+        raise DataAccessError(
+            "STATEMENT_NOT_ALLOWED",
+            f"'{type(bad).__name__.upper()}' is not allowed in a generic "
+            "write (no RETURNING, ON CONFLICT, INTO, locking, DDL or "
+            "settings)")
+    if tree.args.get("with") is not None or tree.args.get("with_") is not None:
+        raise DataAccessError(
+            "STATEMENT_NOT_ALLOWED", "WITH is not allowed in a generic "
+            "write; use a subquery")
+    for node in tree.walk():
+        if node is not tree and isinstance(node, _DML_TYPES):
+            raise DataAccessError(
+                "STATEMENT_NOT_ALLOWED", "only one data change per "
+                "statement (no nested INSERT, UPDATE or DELETE)")
+
+    for func in tree.find_all(exp.Func):
+        name = _function_name(func)
+        if _denied(name) or (isinstance(func, exp.Anonymous)
+                             and name not in _ALLOWED_ANONYMOUS):
+            raise DataAccessError(
+                "FUNCTION_NOT_ALLOWED",
+                f"function {name}() is not allowed in a generic write")
+
+    # The target table.
+    target = tree.this
+    if isinstance(target, exp.Schema):
+        target_table = target.this
+        named_columns = [str(c.name or c).lower()
+                         for c in target.expressions]
+    else:
+        target_table = target
+        named_columns = []
+    if not isinstance(target_table, exp.Table) or target_table.catalog:
+        raise DataAccessError("TABLE_NOT_WRITABLE",
+                              "the target must be '<schema>.<table>'")
+    target_name = _table_full_name(target_table)
+    declaration = writable.get(target_name)
+    if declaration is None:
+        raise DataAccessError(
+            "TABLE_NOT_WRITABLE",
+            f"'{target_name}' is not a writable table; see describe_data",
+            suggestions=_suggest(target_name, sorted(writable))
+            or sorted(writable))
+    if statement not in declaration.statements:
+        raise DataAccessError(
+            "STATEMENT_NOT_ALLOWED",
+            f"{statement} is not allowed on {target_name} (allowed: "
+            f"{', '.join(sorted(declaration.statements))})")
+
+    # Columns set.
+    if statement == "INSERT":
+        if not named_columns:
+            raise DataAccessError(
+                "COLUMN_NOT_WRITABLE", "name the columns of an INSERT: "
+                f"INSERT INTO {target_name} (col, …) VALUES (…)")
+        allowed = set(declaration.insert_columns)
+        columns = tuple(named_columns)
+    elif statement == "UPDATE":
+        columns = []
+        for assignment in tree.expressions:
+            left = assignment.this if isinstance(assignment, exp.EQ) \
+                else None
+            if not isinstance(left, exp.Column):
+                raise DataAccessError(
+                    "SYNTAX_ERROR", "every SET item must be 'column = "
+                    "value'")
+            columns.append(str(left.name).lower())
+        allowed = set(declaration.update_columns)
+        columns = tuple(columns)
+    else:
+        allowed = set()
+        columns = ()
+    refused = [c for c in columns if c not in allowed]
+    if refused:
+        raise DataAccessError(
+            "COLUMN_NOT_WRITABLE",
+            f"{statement} on {target_name} may not set {refused}; "
+            f"writable: {sorted(allowed)} (ids, tenant, normalized and "
+            "provenance columns are set by Retriva)")
+    if statement in ("UPDATE", "DELETE") and tree.args.get("where") is None:
+        raise DataAccessError(
+            "UNBOUNDED_WRITE", f"{statement} needs a WHERE that names the "
+            "rows (use the keys found with query_data)")
+
+    # Other relations: catalog views (rewritten) or writable tables.
+    known = sorted(set(permitted) | set(not_permitted))
+    used_views: List[str] = []
+    for table in list(tree.find_all(exp.Table)):
+        if table is target_table:
+            continue
+        name = str(table.name or "").lower()
+        if not name:
+            continue
+        db = str(table.db or "").lower()
+        if table.catalog or not db:
+            raise DataAccessError(
+                "UNKNOWN_VIEW",
+                f"'{table.sql(dialect='postgres')}' must be a catalog view "
+                "'<module>.<view>' or a writable table '<schema>.<table>'",
+                suggestions=_suggest(name, known))
+        full = f"{db}.{name}"
+        if full in writable:
+            continue
+        if full in not_permitted and full not in permitted:
+            raise DataAccessError("VIEW_NOT_PERMITTED",
+                                  f"you may not read the view {full}")
+        view = permitted.get(full)
+        if view is None:
+            raise DataAccessError(
+                "UNKNOWN_VIEW", f"'{full}' is neither a catalog view nor a "
+                "writable table", suggestions=_suggest(full, known))
+        if full not in used_views:
+            used_views.append(full)
+        if not table.alias:
+            table.set("alias", exp.TableAlias(this=exp.to_identifier(name)))
+        table.set("db", exp.to_identifier(view.sql_schema))
+        table.set("this", exp.to_identifier(view.sql_view))
+    return CheckedWrite(sql=tree.sql(dialect="postgres"), statement=statement,
+                        table=target_name, columns=columns,
+                        views=tuple(used_views))

@@ -57,6 +57,21 @@ def data_capabilities(settings=None, query_service=None,
             out["valid_views"] = 0
     if invalid:
         out["invalid_views"] = invalid
+    if getattr(settings, "data_write_enabled", False):
+        # Spec 056: reported only when enabled (flag-off output unchanged).
+        try:
+            from retriva.data_access.write_service import get_write_service
+            status = get_write_service().status()
+            ok = (status.get("writer_configured") and status.get("validated")
+                  and int(status.get("valid_tables") or 0) > 0)
+            out["data_write"] = "enabled" if ok else "degraded"
+            out["valid_writable_tables"] = int(
+                status.get("valid_tables") or 0)
+            if status.get("invalid_tables"):
+                out["invalid_writable_tables"] = sorted(
+                    status["invalid_tables"])
+        except Exception:  # noqa: BLE001 — readiness never fails
+            out["data_write"] = "degraded"
     if settings.workspace_enabled:
         check = runner_healthy or _runner_healthy
         out["workspace"] = ("enabled"

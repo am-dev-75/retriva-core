@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Typed, actionable errors of the query service (Spec 053 §6.4)."""
+"""Typed, actionable errors of the query service (Spec 053 §6.4) and of
+generic writes (Spec 056 §6.7)."""
 
 from __future__ import annotations
 
@@ -19,6 +20,18 @@ ERROR_STATUS = {
     "RESULT_TOO_LARGE": 400,
     "BUDGET_EXHAUSTED": 429,
     "UNAVAILABLE": 503,
+    # Spec 056 §6.7: generic writes.
+    "NOT_A_WRITE": 400,
+    "TABLE_NOT_WRITABLE": 400,
+    "COLUMN_NOT_WRITABLE": 400,
+    "STATEMENT_NOT_ALLOWED": 400,
+    "UNBOUNDED_WRITE": 400,
+    "NO_ROWS_MATCHED": 400,
+    "TOO_MANY_ROWS": 400,
+    "UNIQUE_VIOLATION": 409,
+    "FOREIGN_KEY_VIOLATION": 409,
+    "CHECK_VIOLATION": 400,
+    "NOT_PERMITTED": 403,
 }
 
 
