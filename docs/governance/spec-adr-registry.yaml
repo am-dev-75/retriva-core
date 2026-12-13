@@ -1090,8 +1090,8 @@ specifications:
 
   - number: "057"
     title: >-
-      Resolving duplicate organizations from chat: merge, delete or keep
-      distinct
+      Resolving duplicate organizations from chat: merge, delete, archive
+      or keep distinct
     repository: retriva-core
     path: specs/057-complete-organization-merge
     status: proposed
@@ -1110,8 +1110,12 @@ specifications:
       distinct legal entities refused without a confirmation),
       crm.delete_organization (own data deleted, import matches
       detached, refused with campaign or ACP history, confirmations for
-      identifiers and exclusions), crm.mark_organizations_distinct
-      (decided pairs excluded from duplicate searches); manifests for a
+      identifiers and exclusions), crm.archive_organization and
+      crm.restore_organization (ARCHIVED or DISSOLVED: data and history
+      kept, ignored by new cohorts, ACP recomputes, campaign selection and
+      automatic updates; import matches flagged MATCHES_ARCHIVED),
+      crm.mark_organizations_distinct (decided pairs excluded from
+      duplicate searches); manifests for a
       later unmerge or restore; shallow merges closed (consistency
       check, merged_into removed from Spec 056 generic writes); no
       companion ADR (ADR-051 declared operations)
