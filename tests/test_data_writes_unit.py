@@ -135,6 +135,8 @@ def test_compose_merges_derivation_and_drops_insert_then_delete():
         _raw("biz.roles", "INSERT", None, {"role_id": "r1", "role": "X"}),
         _raw("biz.roles", "DELETE", {"role_id": "r1", "role": "X"}, None),
     ]
+    raw[0]["row_before"]["internal"] = "hidden"
+    raw[1]["row_after"]["tenant_id"] = "t"
     out = compose(raw, WRITABLE)
     assert out == [{"table": "biz.orgs", "operation": "UPDATE",
                     "before": {"org_id": "o1", "name": "A", "norm": "a"},

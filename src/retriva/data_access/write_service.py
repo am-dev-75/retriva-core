@@ -104,6 +104,13 @@ def _key_of(table: catalog.WritableTable,
     return tuple(row.get(k) for k in table.key)
 
 
+def _only(row: Optional[Mapping[str, Any]],
+          columns: set) -> Optional[Dict[str, Any]]:
+    if row is None:
+        return None
+    return {k: v for k, v in row.items() if k in columns}
+
+
 def compose(raw: Sequence[Mapping[str, Any]],
             tables: Mapping[str, catalog.WritableTable]
             ) -> List[Dict[str, Any]]:
@@ -119,6 +126,12 @@ def compose(raw: Sequence[Mapping[str, Any]],
         before = change.get("row_before")
         after = change.get("row_after")
         if table is not None:
+            # The capture keeps the whole row (audit); the preview and
+            # the digest only see the declared columns, the ones the
+            # writer may read.
+            visible = {c.name for c in table.columns} | set(table.key)
+            before = _only(before, visible)
+            after = _only(after, visible)
             key = _key_of(table, after if after is not None else before)
         else:
             key = (json.dumps(after if after is not None else before,

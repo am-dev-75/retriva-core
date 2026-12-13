@@ -308,6 +308,8 @@ def test_preview_shows_exact_rows_and_writes_nothing(svc):
     assert cols["city"] == {"column": "city", "before": "Roma",
                             "after": "Torino"}
     assert cols["updated_by"]["after"] == "owner"   # stamped, shown
+    assert all(c["column"] != "secret" for r in out["rows"]
+               for c in r["columns"])
     assert _rows(svc.db, "SELECT city FROM testw.items WHERE item_id IN "
                  "('item_1','item_2') ORDER BY 1") == [("Roma",), ("Roma",)]
     assert _rows(svc.db, "SELECT count(*) FROM "
@@ -494,6 +496,9 @@ def test_operation_prepare_and_apply(svc):
                                          session_id="s1"))
     assert prepared.target_label == "1 rows in testw.tags"
     assert prepared.preview["rows"][0]["operation"] == "DELETE"
+    shown = {c["column"] for c in prepared.preview["rows"][0]["columns"]}
+    assert "tenant_id" not in shown and shown <= {c.name for c in
+                                                  TAGS.columns}
     assert any("deletes 1 row" in w for w in prepared.warnings)
     item = SimpleNamespace(args={"sql": sql, "purpose": "remove the vip tag"},
                            preconditions=prepared.preconditions)
