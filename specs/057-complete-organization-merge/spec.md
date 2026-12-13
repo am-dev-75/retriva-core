@@ -1,15 +1,16 @@
-# Spec 057 — Resolving Duplicate Organizations from Chat: Merge, Delete or Keep Distinct
+# Spec 057 — Resolving Duplicate Organizations from Chat: Merge, Delete, Archive or Keep Distinct
 
-- **Status:** PROPOSED — 2026-12-13, revised the same day after the
-  owner asked that the person decide how each duplicate is handled.
+- **Status:** PROPOSED — 2026-12-13, revised twice the same day: the
+  person decides how each duplicate is handled; an organization can be
+  archived (kept with its history, ignored by future operations).
   Owner acceptance reserved; implementation NOT AUTHORIZED.
 - **Applies:** ADR-051 / Spec 052 (change sets: declared operations,
   preview, commit by a person), Spec 054 (organization edits),
   Spec 056 / ADR-053 (generic writes). No new ADR: the three actions are
   declared module operations under ADR-051.
 - **Repositories:**
-  - `retriva-crm-assistant`: the merge and delete services, three
-    operations, a migration (consistency constraint, manifests, distinct
+  - `retriva-crm-assistant`: the merge, delete and archive services,
+    five operations, a migration (consistency constraint, manifests, distinct
     pairs, a data view), the change to the generic-write declarations;
   - `retriva-gateway`: one prompt rule;
   - `retriva-webui`: the merge and delete previews in the
@@ -52,9 +53,11 @@ The cases found on `cust_0007` (2026-12-13):
      override per merge;
   2. **delete**: one organization with its own data, when it has no
      history that must survive;
-  3. **mark distinct**: both kept, and the pair is no longer reported as
+  3. **archive**: one is kept with all its data and history, but every
+     future operation ignores it (§7);
+  4. **mark distinct**: both kept, and the pair is no longer reported as
      a duplicate;
-  4. **link**: both kept, with a relationship between them. Already
+  5. **link**: both kept, with a relationship between them. Already
      possible through a generic write (Spec 056); this spec only names
      it among the choices.
 - Every action is previewed in full and committed by a person (ADR-051).
@@ -69,8 +72,8 @@ The cases found on `cust_0007` (2026-12-13):
 - Automatic duplicate detection or an engine that suggests a decision.
   The assistant finds candidates with `query_data` and lays out the
   choices.
-- Unmerge and restore operations (OP-4). The manifests make them
-  possible later.
+- Unmerge and restore-after-delete operations (OP-4). The manifests
+  make them possible later. (Un-archiving is in scope: §7.4.)
 - More than two organizations per item. A chat proposes one item per
   pair.
 - Rewriting history to point at a survivor (§5.3).
@@ -92,8 +95,11 @@ The cases found on `cust_0007` (2026-12-13):
    `MERGED` into an `ACTIVE` survivor. There are no merge cycles and no
    merge into a `MERGED` record.
 6. Campaign and ACP history is never deleted or rewritten. An
-   organization referenced by it can be merged, not deleted.
-7. Tenant isolation as everywhere: both organizations belong to the
+   organization referenced by it can be merged or archived, not deleted.
+7. An archived organization takes part in no new cohort, ACP
+   generation, campaign selection or eligibility, and in no automatic
+   update. Everything recorded about it stays as it was.
+8. Tenant isolation as everywhere: both organizations belong to the
    CRM tenant.
 
 ## 5. Merge: `crm.merge_organizations`
@@ -126,7 +132,7 @@ are listed in the preview.
 
 ### 5.2 Options, chosen by the person
 
-Each option has a default (§10). The assistant asks only when the user
+Each option has a default (§12). The assistant asks only when the user
 expresses a preference, or when the preview shows a choice that matters
 (for example D has a better address than S).
 
@@ -205,7 +211,7 @@ repeats the warning for the person who commits. The assistant offers
      and set the mark: D `organization_status = 'MERGED'`,
      `merged_into_organization_id = S`, `updated_by` = the committer.
   4. Write one audit event (`ORGANIZATION_MERGED`) and the manifest
-     (§8).
+     (§9).
   5. Idempotent on the item id.
 
 ## 6. Delete: `crm.delete_organization`
@@ -228,7 +234,8 @@ repeats the warning for the person who commits. The assistant offers
 ### 6.3 History that blocks the delete
 
 When any of these references the organization, the preparation fails
-with `HAS_HISTORY`, naming the counts and suggesting a merge instead:
+with `HAS_HISTORY`, naming the counts and suggesting a merge or an
+archive instead:
 - `campaigns.campaign_companies`, `campaign_company_events` or
   `selection_run_results`;
 - an ACP cohort or generation-run member;
@@ -261,12 +268,96 @@ cohorts and campaign records (invariant 6).
   - a digest of the rows.
 - **Apply:**
   1. Lock the row and rebuild; a different digest gives `STALE`.
-  2. Write the manifest (§8) with the full rows.
+  2. Write the manifest (§9) with the full rows.
   3. Delete, children first, in one transaction.
   4. Write the audit event `ORGANIZATION_DELETED`.
   5. Idempotent on the item id.
 
-## 7. Mark distinct: `crm.mark_organizations_distinct`
+## 7. Archive: `crm.archive_organization` and `crm.restore_organization`
+
+The organization stays, with all its data and history, in a state in
+which future operations behave as if it did not exist.
+
+### 7.1 The state
+
+`organization_status` takes one of the two values the schema already
+has:
+- `ARCHIVED`: removed by a person (a duplicate, a test record, a company
+  no longer relevant);
+- `DISSOLVED`: the company ceased to exist.
+
+The person chooses the value (option `status`; default `ARCHIVED`).
+Nothing else changes: identifiers, names, domains, roles, addresses,
+exclusions, evidence, campaign and ACP history all stay.
+
+### 7.2 What ignores an archived organization
+
+Some readers already ignore any status other than `ACTIVE`:
+- the ACP cohort proposal (policy `exclude_organization_status` =
+  `MERGED`, `ARCHIVED`, `DISSOLVED`, …);
+- campaign eligibility and selection (only `ACTIVE`);
+- the exclusion checks.
+
+Phase 1 inventories every reader that starts new work from the company
+base, and records the result in the gate. Each one must skip archived
+organizations, and any that does not is fixed:
+- ACP generation and recompute;
+- cohort proposal and enrichment;
+- campaign selection, eligibility and presence checks;
+- the organization directory's default listing;
+- qualification jobs and scheduled reviews.
+
+A recomputed ACP therefore does not count an archived organization. An
+ACP version computed before the archive keeps it in its snapshot,
+because history is not rewritten.
+
+### 7.3 What still sees it
+
+- **Reads:** organization lookups, the data views and the audit. The
+  views show the status, and duplicate searches exclude archived
+  organizations unless asked.
+- **Identifier lookups during imports.** An ERP or company import whose
+  row matches an archived organization by VAT number or ERP code is
+  matched to it, so no new duplicate is created. The review then shows
+  an issue `MATCHES_ARCHIVED`. The commit never updates or reactivates
+  it on its own: the person restores it first, or leaves the row
+  unapplied. Phase 1 checks the matcher's current behaviour and records
+  it in the gate.
+
+### 7.4 Operations
+
+- `crm.archive_organization`:
+  - effect `STATE_CHANGE`; `destructive: true` (the second
+    confirmation names the organization); permission
+    `crm:ARCHIVE_ORGANIZATION`; target identity `RESOLVED_ID`;
+    reversibility `REVERSIBLE`;
+  - parameters: `organization_id`, `status` (`ARCHIVED` default,
+    `DISSOLVED`), `reason` (required);
+  - prepare: the organization is `ACTIVE` or `UNRESOLVED`, and no
+    record is merged into it (OP-5). The preview shows the organization,
+    what stays (counts of identifiers, exclusions, campaign and ACP
+    history), and what will now ignore it. It warns when the
+    organization is a member of an open campaign or of the cohort of
+    the active ACP: those are not changed, but a recompute will leave it
+    out.
+- `crm.restore_organization`:
+  - effect `STATE_CHANGE`; `destructive: false`; same permission;
+    reversibility `REVERSIBLE`;
+  - parameters: `organization_id`, `reason`;
+  - the status goes back to `ACTIVE`.
+- Both record an audit event (`ORGANIZATION_ARCHIVED`,
+  `ORGANIZATION_RESTORED`) with the previous status. Both are
+  idempotent on the item id, and STALE when the status changed after
+  the preview.
+
+### 7.5 Generic writes
+
+Setting `organization_status` to `ARCHIVED`, `DISSOLVED` or `ACTIVE`
+stays possible through `data.write_sql` (Spec 056), and has the same
+effect. The prompt rule prefers the declared operation, whose preview
+explains the consequences. `MERGED` is closed to generic writes (§10).
+
+## 8. Mark distinct: `crm.mark_organizations_distinct`
 
 - New table `business.organization_distinct_pairs`:
   - columns `tenant_id`, `pair_id`, `organization_id_low`,
@@ -282,10 +373,11 @@ cohorts and campaign records (invariant 6).
   that duplicate searches exclude decided pairs:
   `... WHERE NOT EXISTS (select 1 from crm.organization_distinct_pairs …)`.
   The prompt rule says so.
-- A merge or delete of a member of a decided pair is still allowed. The
+- A merge, delete or archive of a member of a decided pair is still
+  allowed. The
   preview mentions the earlier decision.
 
-## 8. Manifests
+## 9. Manifests
 
 New table `business.organization_change_manifests` (forced RLS; the
 application role inserts, readonly reads; append-only). It records
@@ -298,7 +390,7 @@ application role inserts, readonly reads; append-only). It records
 
 It is what a future unmerge or restore reads.
 
-## 9. Shallow merges are closed
+## 10. Shallow merges are closed
 
 - **Migration:** `CHECK ((organization_status = 'MERGED') =
   (merged_into_organization_id IS NOT NULL))` on `organizations`. No
@@ -314,14 +406,15 @@ It is what a future unmerge or restore reads.
 - The repository's marking-only `merge_organizations` becomes a private
   step of the full merge.
 
-## 10. Assistant, panel, guide
+## 11. Assistant, panel, guide
 
 - **Gateway.** The three propose tools are generated from the
   declarations. One prompt rule, appended while they are registered:
   - when the user asks about duplicates or similar companies, show the
     pairs with the facts that matter (identifiers, countries, history
     counts), and list the choices: merge (and which one survives), delete
-    one, mark distinct, link, or leave as is. Never choose for the user.
+    one, archive one, mark distinct, link, or leave as is. When a delete
+    is refused for history, offer the archive. Never choose for the user.
     Propose only what the user picked;
   - to merge, never use a generic write;
   - on `DISTINCT_LEGAL_ENTITIES`, `HAS_HISTORY` or a missing
@@ -335,16 +428,18 @@ It is what a future unmerge or restore reads.
     warnings;
   - delete: the rows deleted per table, the detached references, the
     dropped identifiers and exclusions;
+  - archive: the organization, what stays, what will ignore it, the
+    open-campaign and active-ACP warnings;
   - mark distinct: the generic view.
 - **Guide.**
-  - New page `duplicate-organizations` (it, en): the four choices and
-    when each fits.
+  - New page `duplicate-organizations` (it, en): the choices and when
+    each fits (delete versus archive in particular).
   - `organization-edits` no longer says that two organizations cannot be
     merged.
   - `data-writes` no longer lists "merged into" among the writable
     fields.
 
-## 11. Open points (proposed defaults)
+## 12. Open points (proposed defaults)
 
 - **OP-1 Distinct legal entities on merge:** refused unless
   `confirm_distinct_identifiers` (default). Alternative: a warning only.
@@ -361,8 +456,14 @@ It is what a future unmerge or restore reads.
   (default). Alternative: re-point those records in the same item.
 - **OP-6 Mark distinct:** included (default). Alternative: left out; the
   person relies on links.
+- **OP-7 Import rows matching an archived organization:** matched, with a
+  `MATCHES_ARCHIVED` review issue and no automatic update (default).
+  Alternative: treated as unmatched, which would create a new
+  organization (a new duplicate).
+- **OP-8 Archived in duplicate searches:** excluded unless asked
+  (default). Alternative: always shown, marked.
 
-## 12. Acceptance
+## 13. Acceptance
 
 - **A-1:** merging two duplicates without VAT numbers (the Selcom case)
   previews the moves. After commit:
@@ -397,22 +498,31 @@ It is what a future unmerge or restore reads.
   `MERGED` without a survivor.
 - **A-11:** the manifests list every moved, ended, removed, deleted and
   detached row with its previous values.
-- **A-12 (live, `cust_0007`):** from chat the owner resolves the three
+- **A-12:** archiving an organization keeps all its rows. A new cohort
+  proposal and an ACP recompute leave it out; a campaign selection
+  refuses it. An ACP version computed before keeps it in its snapshot.
+  An import row with its VAT number matches it with `MATCHES_ARCHIVED`,
+  and the commit does not change it. A restore makes it `ACTIVE` again,
+  and the next recompute counts it.
+- **A-13 (live, `cust_0007`):** from chat the owner resolves the three
   pairs found on 2026-12-13, choosing for each the action they want. The
   gate records the choice, item ids, manifest ids and counts.
 
-## 13. Phases
+## 14. Phases
 
 1. **CRM:**
    - the inventory of the readers of the §5.3 tables (fixing where
      needed);
    - the migration: manifests, distinct pairs, the consistency check,
      the generic-write revoke, the view;
-   - the merge and delete services with plan, digest and manifest;
-   - the three operations and the generic-write declaration change.
+   - the inventory of the readers that start new work (§7.2) and of the
+     import matcher (§7.3), fixing where needed;
+   - the merge, delete and archive services (merge and delete with plan,
+     digest and manifest);
+   - the five operations and the generic-write declaration change.
 
    Tests against PostgreSQL.
 2. **Gateway, WebUI, guide:** the prompt rule, re-pinned digests if
-   needed, the merge and delete previews, the guide pages (it, en).
+   needed, the merge, delete and archive previews, the guide pages (it, en).
    Tests.
-3. **Rollout on `cust_0007`** (owner-reserved): rebuild, migrate, A-12.
+3. **Rollout on `cust_0007`** (owner-reserved): rebuild, migrate, A-13.
