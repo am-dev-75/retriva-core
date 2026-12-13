@@ -158,12 +158,17 @@ def test_digest_ignores_generated_ids_timestamps_and_stamps():
               {"table": "biz.roles", "operation": "INSERT", "before": None,
                "after": {"role_id": "r_2", "role": "X",
                          "created_at": "2026-12-13T10:05:00"}}]
-    assert digest_changes(first, WRITABLE) == digest_changes(second,
-                                                             WRITABLE)
+    cols = {"biz.roles": ("role",)}
+    assert digest_changes(first, WRITABLE, cols) == digest_changes(
+        second, WRITABLE, cols)
     changed = [dict(second[0], after=dict(second[0]["after"], city="C")),
                second[1]]
-    assert digest_changes(changed, WRITABLE) != digest_changes(first,
-                                                               WRITABLE)
+    assert digest_changes(changed, WRITABLE, cols) != digest_changes(
+        first, WRITABLE, cols)
+    other_role = [first[0] | {"after": dict(first[0]["after"],
+                                            role="Y")}, first[1]]
+    assert digest_changes(other_role, WRITABLE, cols) != digest_changes(
+        first, WRITABLE, cols)
 
 
 def test_preview_rows_show_changed_columns_only():

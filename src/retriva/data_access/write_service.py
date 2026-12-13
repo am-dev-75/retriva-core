@@ -151,30 +151,43 @@ def compose(raw: Sequence[Mapping[str, Any]],
 
 
 def _stable(table: Optional[catalog.WritableTable],
-            row: Optional[Mapping[str, Any]], *, inserted: bool
+            row: Optional[Mapping[str, Any]], *,
+            inserted_columns: Optional[Sequence[str]] = None
             ) -> Optional[Dict[str, Any]]:
+    """The part of a row a re-run reproduces.  An inserted row is
+    defined by the columns the statement gave and the derived ones
+    (defaults such as ``now()``, generated ids and stamps change)."""
     if row is None:
         return None
     if table is None:
         return dict(row)
+    if inserted_columns is not None:
+        keep = set(inserted_columns) | set(table.derived)
+        return {k: v for k, v in row.items() if k in keep}
     drop = set(table.volatile) | set(table.stamped)
-    if inserted:
-        drop |= set(table.key)
     return {k: v for k, v in row.items() if k not in drop}
 
 
 def digest_changes(changes: Sequence[Mapping[str, Any]],
-                   tables: Mapping[str, catalog.WritableTable]) -> str:
+                   tables: Mapping[str, catalog.WritableTable],
+                   statement_columns: Optional[
+                       Mapping[str, Sequence[str]]] = None) -> str:
     """SHA-256 over the composed changes without the values a re-run
-    changes by itself (generated ids, timestamps, provenance stamps)."""
+    changes by itself (generated ids, defaults, timestamps, stamps).
+    ``statement_columns`` maps the target table to the columns its
+    INSERT named."""
+    statement_columns = statement_columns or {}
     material = []
     for c in changes:
         table = tables.get(c["table"])
-        inserted = c["operation"] == "INSERT"
+        inserted = None
+        if c["operation"] == "INSERT":
+            inserted = tuple(statement_columns.get(c["table"], ()))
         material.append({
             "table": c["table"], "operation": c["operation"],
-            "before": _stable(table, c["before"], inserted=False),
-            "after": _stable(table, c["after"], inserted=inserted)})
+            "before": _stable(table, c["before"]),
+            "after": _stable(table, c["after"],
+                             inserted_columns=inserted)})
     material.sort(key=lambda m: json.dumps(m, sort_keys=True, default=str))
     return hashlib.sha256(json.dumps(
         material, sort_keys=True, separators=(",", ":"), default=str
@@ -323,7 +336,9 @@ class WriteService:
         changes = compose(raw, tables)
         return Execution(write_id=write_id, checked=checked, tenant=tenant,
                          changes=changes,
-                         digest=digest_changes(changes, tables))
+                         digest=digest_changes(
+                             changes, tables,
+                             {checked.table: checked.columns}))
 
     @staticmethod
     def _captured(cur, write_id: str) -> List[Dict[str, Any]]:
