@@ -62,9 +62,9 @@ _log = get_logger(__name__)
 
 #: Core-owned migration streams registered by THIS CLI next to
 #: ``core.platform`` (Core→Core import only; Spec 025, Spec 028, Spec
-#: 052, Spec 053).  The existing core one-shot therefore applies
-#: ``core.jobs``, ``core.knowledge``, ``core.change_sets`` and
-#: ``core.data_access`` without any Compose change and without any
+#: 052, Spec 053, Spec 042).  The existing core one-shot therefore
+#: applies ``core.jobs``, ``core.knowledge``, ``core.change_sets``,
+#: ``core.data_access`` and ``core.chat`` without any Compose change and without any
 #: extension provider listed.  Extension providers
 #: (``RETRIVA_PG_MIGRATION_PROVIDERS`` / ``--providers``) remain
 #: deployment-listed and may never own ``core.*`` streams.
@@ -73,6 +73,7 @@ CORE_STREAM_PROVIDER_MODULES = (
     "retriva.knowledge.migrations",
     "retriva.change_sets.migrations",
     "retriva.data_access.migrations",
+    "retriva.chat_history.migrations",
 )
 
 
