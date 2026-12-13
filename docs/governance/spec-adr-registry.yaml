@@ -1069,9 +1069,12 @@ specifications:
       Generic data writes from chat, previewed and committed by a person
     repository: retriva-core
     path: specs/056-generic-data-writes
-    status: proposed
+    status: accepted
     allocated: "2026-12-13"
     notes: >-
+      owner-accepted 2026-12-13 at the proposed defaults of every open
+      point (OP-1 to OP-5); implementation authorized through Phases 1
+      to 3; Phase 4 (cust_0007 rollout) owner-reserved.
       allocated in the single project-wide specification sequence per
       Constitution v1.2 §43 before first presentation as PROPOSED;
       verified next free number after Spec 055 by registry and
@@ -1882,9 +1885,12 @@ adrs:
       Generic writes as one declared operation, previewed and committed
     repository: retriva-core
     path: docs/adr/adr-053-generic-writes-declared-operation.md
-    status: proposed
+    status: accepted
     allocated: "2026-12-13"
     notes: >-
+      owner-accepted 2026-12-13 together with Spec 056; implementation
+      authorized through Spec 056 Phases 1 to 3; enabling on cust_0007
+      owner-reserved.
       allocated in the single project-wide ADR sequence per Constitution
       v1.2 §43 before first presentation as PROPOSED; verified next free
       number after ADR 052 by registry and filesystem sweep across all

@@ -2,8 +2,10 @@
 
 ## Status
 
-**PROPOSED** — 2026-12-13. Owner acceptance reserved; implementation
-NOT AUTHORIZED.
+**ACCEPTED** — 2026-12-13, by the owner, together with Spec 056 at the
+proposed defaults of its open points. Implementation is authorized
+through Spec 056's Phases 1–3; the rollout on `cust_0007` remains
+owner-reserved.
 
 Companion to Spec 056 (`retriva-core/specs/056-generic-data-writes/`).
 

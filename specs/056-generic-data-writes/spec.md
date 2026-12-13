@@ -1,7 +1,8 @@
 # Spec 056 — Generic Data Writes from Chat, Previewed and Committed by a Person
 
-- **Status:** PROPOSED — 2026-12-13. Owner acceptance reserved;
-  implementation NOT AUTHORIZED (Constitution §42).
+- **Status:** ACCEPTED — 2026-12-13, by the owner, at the proposed
+  defaults of every open point (OP-1 to OP-5). Phases 1–3 are
+  authorized; Phase 4 (rollout on `cust_0007`) is owner-reserved.
 - **Companion ADR:** ADR-053
   (`docs/adr/adr-053-generic-writes-declared-operation.md`), which
   amends ADR-052 decision 3.
