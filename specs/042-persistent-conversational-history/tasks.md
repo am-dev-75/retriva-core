@@ -202,9 +202,31 @@ Deviations and interpretations:
    and 30-day purge grace follow the spec.  `purge_after` is set, but
    the purge job is Phase 6.
 
-Rollout: not done.  Running this on cust_0007 needs
-`CHAT_HISTORY_ENABLED=true` on Core and Gateway,
-`CHAT_HISTORY_DEV_SINGLE_USER=true` and
-`RETRIVA_DEPLOYMENT_PROFILE=development` on the gateway, then the image
-rebuild and the `core.chat` V001 migration.
+Rollout on cust_0007 (2026-12-13):
+
+- Rollback images were tagged `:pre-spec042`: retriva-core,
+  retriva-ingestion, retriva-core-base, retriva-gateway, retriva-webui.
+- `.env.cust_0007` (git-ignored, never committed) gains
+  `CHAT_HISTORY_ENABLED`, `CHAT_HISTORY_DEV_SINGLE_USER` and
+  `RETRIVA_DEPLOYMENT_PROFILE=development`.  The compose file passes
+  the env file to every service, so the deployment repository is
+  unchanged.
+- `ENV_FILE=.env.cust_0007 scripts/manage.sh build-pro` and `up-pro`
+  both exited 0.  `retriva-pg-migrate` applied `core.chat` V001
+  (chat_foundation), and `python -m retriva.chat_history verify`
+  reports ok.
+- Smoke test through the gateway:
+  - capabilities report `conversations` enabled with owner_mode
+    `development_single_user`;
+  - create returned 201 and two turns completed, the second with the
+    first exchange in its history manifest;
+  - 4 messages were listed and delete returned 202.
+- The owner's failing case was re-run read-only: "Mostrami le aziende
+  che si chiamano Selcom.", then "Mostrami la storia delle campagne di
+  entrambe."  The follow-up resolved "entrambe" to the two Selcom
+  organizations and listed their campaign history.  The test
+  conversations were deleted.
+- Rollback: restore the `:pre-spec042` images and remove the three
+  variables.  The `chat` schema can stay, since it is inert with the
+  flag off.
 
