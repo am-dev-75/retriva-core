@@ -1090,7 +1090,8 @@ specifications:
 
   - number: "057"
     title: >-
-      Complete merge of two organizations from chat
+      Resolving duplicate organizations from chat: merge, delete or keep
+      distinct
     repository: retriva-core
     path: specs/057-complete-organization-merge
     status: proposed
@@ -1102,14 +1103,18 @@ specifications:
       filesystem sweep across all repositories (no other 057-* spec
       directory); owner acceptance reserved and implementation NOT
       AUTHORIZED; from the owner request of 2026-12-13 to clean up
-      duplicate organizations from chat: one declared operation
-      crm.merge_organizations that moves every current row of the
-      duplicate to the survivor (ending equal rows), keeps history on
-      the MERGED record, refuses probably distinct legal entities
-      without an explicit confirmation, records a merge manifest, and
-      closes shallow merges (consistency check, merged_into removed
-      from Spec 056 generic writes); no companion ADR (an ADR-051
-      declared operation)
+      duplicate organizations from chat, revised the same day so that
+      the person chooses the action per pair: crm.merge_organizations
+      (every current row of the duplicate moves to the survivor, with
+      per-merge options; history kept on the MERGED record; probably
+      distinct legal entities refused without a confirmation),
+      crm.delete_organization (own data deleted, import matches
+      detached, refused with campaign or ACP history, confirmations for
+      identifiers and exclusions), crm.mark_organizations_distinct
+      (decided pairs excluded from duplicate searches); manifests for a
+      later unmerge or restore; shallow merges closed (consistency
+      check, merged_into removed from Spec 056 generic writes); no
+      companion ADR (ADR-051 declared operations)
 
 adrs:
   - number: "001"
