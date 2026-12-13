@@ -1,8 +1,11 @@
 # Spec 055 — Provider-Backed ACP Evidence Enrichment (Creditsafe and Apollo)
 
 Spec pack: `055-provider-backed-acp-enrichment`
-Status: **PROPOSED** on 2026-12-13. The owner's acceptance is
-reserved. Implementation is NOT AUTHORIZED until then.
+Status: **ACCEPTED** by the owner on 2026-12-13, with every open point
+in §10 (OP-1 to OP-5) at its proposed default. Implementation is
+authorized through Phases 1 to 3 (§9). Phase 4 (configuration and live
+test on `cust_0007`) remains owner-reserved and waits for valid
+Creditsafe credentials.
 Number: 055 (project-wide specification sequence; allocated 2026-12-13
 in `retriva-core/docs/governance/spec-adr-registry.yaml` before first
 presentation, Constitution §43)
