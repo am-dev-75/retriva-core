@@ -155,6 +155,11 @@ class QueryService:
         self._save_attachment = save_attachment
         self._connect_override = connect
 
+    def has_permission(self, principal: str, permission: str) -> bool:
+        """Spec 061 R-5: the Spec 052 role check, for the capabilities
+        answer."""
+        return bool(self._can(principal, permission))
+
     # -- connections ---------------------------------------------------------
 
     def _connect(self, role: str):

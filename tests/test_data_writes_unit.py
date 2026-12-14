@@ -234,3 +234,112 @@ def test_api_lists_writable_tables_only_when_enabled(monkeypatch):
     assert detail["writable"] is True
     assert detail["insert_columns"] == ["org_id", "role"]
     assert "role_id" in detail["set_by_retriva"]
+
+
+# -- Spec 061 ---------------------------------------------------------------------
+
+def test_item_class_may_lower_only_a_destructive_declaration():
+    from retriva.change_sets.service import _item_destructive
+    assert _item_destructive(True, None) is True
+    assert _item_destructive(True, False) is False
+    assert _item_destructive(False, True) is True
+    assert _item_destructive(False, False) is False
+    assert _item_destructive(False, None) is False
+
+
+def test_sensitivity_reasons():
+    from retriva.data_access.write_service import sensitivity
+    from retriva.data_access.writes import WritableColumn, WritableTable
+    org = WritableTable(
+        name="biz.orgs", module="biz", description="orgs", key=("id",),
+        statements=frozenset({"UPDATE"}),
+        columns=(WritableColumn("id", "text", "id"),
+                 WritableColumn("name", "text", "name"),
+                 WritableColumn("city", "text", "city")),
+        update_columns=("name", "city"), sensitive_columns=("name",))
+    ids = WritableTable(
+        name="biz.ids", module="biz", description="ids", key=("id",),
+        statements=frozenset({"INSERT"}),
+        columns=(WritableColumn("id", "text", "id"),
+                 WritableColumn("v", "text", "v")),
+        insert_columns=("v",), always_sensitive=True)
+    tables = {"biz.orgs": org, "biz.ids": ids}
+
+    def upd(col, a, b):
+        return {"table": "biz.orgs", "operation": "UPDATE",
+                "before": {"id": "1", col: a}, "after": {"id": "1", col: b}}
+    assert sensitivity([upd("city", None, "Roma")], tables, 50) == []
+    assert sensitivity([upd("name", "A", "B")], tables, 50) == [
+        "changes name of biz.orgs"]
+    assert sensitivity([{"table": "biz.ids", "operation": "INSERT",
+                         "before": None, "after": {"v": "x"}}],
+                       tables, 50) == ["changes biz.ids"]
+    assert sensitivity([upd("city", None, "Roma")] * 3, tables, 2)[-1] == \
+        "changes 3 rows (more than 2)"
+    with pytest.raises(ValueError):
+        WritableTable(name="biz.x", module="biz", description="x",
+                      key=("id",), statements=frozenset({"UPDATE"}),
+                      columns=(WritableColumn("id", "text", "id"),),
+                      sensitive_columns=("nope",))
+
+
+def test_capabilities_say_what_the_caller_may_do(monkeypatch):
+    from fastapi.testclient import TestClient
+    from retriva.config import settings
+    from retriva.data_access import api as data_api
+    monkeypatch.setattr(settings, "data_query_enabled", True)
+    monkeypatch.setattr(settings, "data_write_enabled", True)
+    monkeypatch.setattr(settings, "change_sets_enabled", True)
+
+    class Q:
+        def __init__(self, granted):
+            self.granted = granted
+
+        def has_permission(self, principal, permission):
+            return permission in self.granted
+    from fastapi import FastAPI
+    app = FastAPI()
+    app.include_router(data_api.router)
+    client = TestClient(app)
+    monkeypatch.setattr(data_api, "get_query_service",
+                        lambda: Q({"data:READ_ALL", "data:WRITE"}))
+    body = client.get("/api/v2/data/capabilities",
+                      headers={"X-Retriva-User": "owner"}).json()
+    assert body == {"read_all": True, "write": True, "change_sets": True}
+    monkeypatch.setattr(data_api, "get_query_service", lambda: Q(set()))
+    body = client.get("/api/v2/data/capabilities",
+                      headers={"X-Retriva-User": "guest"}).json()
+    assert body == {"read_all": False, "write": False, "change_sets": True}
+    assert client.get("/api/v2/data/capabilities").status_code == 401
+
+
+def test_full_read_views_need_read_all():
+    from retriva.change_sets.service import default_role_checker
+    from retriva.data_access import views as view_catalog
+    from retriva.data_access.service import QueryLimits, QueryService
+    from retriva.data_access.views import ViewColumn, ViewDeclaration
+    view_catalog.reset_catalog_for_tests()
+    try:
+        view_catalog.register_views([
+            ViewDeclaration(
+                name="biz.orgs", sql_schema="views_full", sql_view="biz__orgs",
+                description="every column", columns=(
+                    ViewColumn("id", "text", "id"),
+                    ViewColumn("city", "text", "city")),
+                read_permission="data:READ_ALL"),
+            ViewDeclaration(
+                name="crm.orgs", sql_schema="views_crm", sql_view="orgs",
+                description="minimized", columns=(
+                    ViewColumn("id", "text", "id"),),
+                read_permission="crm:data.read")])
+        view_catalog.set_validation_result({})
+
+        def split(granted):
+            svc = QueryService(None, limits=QueryLimits(),
+                               can=default_role_checker(granted))
+            permitted, refused = svc._split("p")
+            return sorted(permitted), sorted(refused)
+        assert split(["crm:data.read"]) == (["crm.orgs"], ["biz.orgs"])
+        assert split(["*"]) == (["biz.orgs", "crm.orgs"], [])
+    finally:
+        view_catalog.reset_catalog_for_tests()

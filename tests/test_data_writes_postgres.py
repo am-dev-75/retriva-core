@@ -14,6 +14,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import json
+
 import pytest
 
 psycopg2 = pytest.importorskip("psycopg2")
@@ -635,3 +637,91 @@ def test_registration_is_explicit_and_once():
     assert register_write_operation(registry) is True
     assert register_write_operation(registry) is False
     assert OPERATION_ID in registry
+
+
+# -- Spec 061: confirmation by sensitivity, conditional writes -------------------
+
+@pytest.fixture
+def svc_sens(wdb):
+    from dataclasses import replace
+    catalog.reset_writable_catalog_for_tests()
+    view_catalog.reset_catalog_for_tests()
+    view_catalog.set_validation_result({})
+    catalog.register_writable_tables([
+        replace(ITEMS, sensitive_columns=("name",)), TAGS])
+    service = WriteService(
+        wdb.settings,
+        limits=WriteLimits(statement_timeout_ms=2000, max_rows_per_item=3,
+                           max_rows_per_change_set=5, sensitive_rows=2),
+        can=default_role_checker(["data:WRITE"]),
+        pending_rows=lambda tenant, session: 0)
+    yield SimpleNamespace(service=service, db=wdb)
+    catalog.reset_writable_catalog_for_tests()
+    view_catalog.reset_catalog_for_tests()
+
+
+def _prepare(svc, sql):
+    op = build_operation(svc.service)
+    return op, op.prepare({"sql": sql, "purpose": "spec 061"},
+                          PrepareContext(tenant_id=T, principal_id="owner",
+                                         session_id="s1"))
+
+
+def test_a_routine_update_needs_one_confirmation(svc_sens):
+    _op, prepared = _prepare(
+        svc_sens, "UPDATE testw.items SET city = 'Torino' "
+        "WHERE item_id = 'item_1'")
+    assert prepared.destructive is False
+    assert prepared.preview["sensitivity"] == {"class": "ROUTINE",
+                                               "reasons": []}
+
+
+@pytest.mark.parametrize("sql,reason", [
+    ("DELETE FROM testw.tags WHERE tag_id = 'tag_1'", "deletes 1 row"),
+    ("UPDATE testw.items SET name = 'Alfa Spa' WHERE item_id = 'item_1'",
+     "changes name of testw.items"),
+    ("UPDATE testw.items SET city = 'Bari' WHERE item_id IN "
+     "('item_1', 'item_2', 'item_3')", "changes 3 rows (more than 2)"),
+])
+def test_a_sensitive_item_asks_again_with_its_reason(svc_sens, sql, reason):
+    _op, prepared = _prepare(svc_sens, sql)
+    assert prepared.destructive is True
+    sens = prepared.preview["sensitivity"]
+    assert sens["class"] == "SENSITIVE"
+    assert any(reason in r for r in sens["reasons"]), sens
+
+
+def test_a_routine_item_that_became_sensitive_is_not_kept(svc_sens):
+    sql = "UPDATE testw.items SET city = 'Torino' WHERE item_id = 'item_2'"
+    op, prepared = _prepare(svc_sens, sql)
+    assert prepared.destructive is False
+    # The threshold drops after the preview: the same rows are now
+    # sensitive, so the routine confirmation no longer covers them.
+    svc_sens.service._limits = WriteLimits(
+        statement_timeout_ms=2000, max_rows_per_item=3,
+        max_rows_per_change_set=5, sensitive_rows=0)
+    item = SimpleNamespace(args={"sql": sql, "purpose": "spec 061"},
+                           preconditions=prepared.preconditions,
+                           destructive=False)
+    ctx = CommitContext(tenant_id=T, change_set_id="cs_61", item_id="ci_61",
+                        proposer_id="owner", committer_id="owner",
+                        preview_hash="h" * 64, has_permission=lambda p: True)
+    assert op.apply(item, ctx).outcome is ItemResult.STALE
+    assert _rows(svc_sens.db, "SELECT city FROM testw.items WHERE "
+                 "item_id = 'item_2'") != [("Torino",)]
+
+
+def test_a_write_fills_only_empty_values(svc):
+    _admin_exec(svc.db, "UPDATE testw.items SET city = NULL "
+                "WHERE item_id = 'item_3'")
+    try:
+        out = _preview(svc, "UPDATE testw.items SET city = 'Milano' WHERE "
+                       "item_id IN ('item_1', 'item_3') "
+                       "AND (city IS NULL OR city = '')")
+        assert out["row_count"] == 1
+        assert [r["key"] for r in out["rows"]] == [{"item_id": "item_3"}] \
+            or "item_3" in json.dumps(out["rows"])
+        assert "item_1" not in json.dumps(out["rows"])
+    finally:
+        _admin_exec(svc.db, "UPDATE testw.items SET city = 'Milano' "
+                    "WHERE item_id = 'item_3'")

@@ -93,6 +93,7 @@ def build_operation(service: Optional[WriteService] = None) -> Operation:
         except DataAccessError as err:
             raise _invalid(err) from None
         checked = out["checked"]
+        reasons = list(out.get("sensitivity") or [])
         main = out["counts"].get(checked.table) or {}
         main_rows = sum(main.values()) or out["row_count"]
         label = f"{main_rows} rows in {checked.table}"
@@ -108,10 +109,16 @@ def build_operation(service: Optional[WriteService] = None) -> Operation:
                 "row_count": out["row_count"],
                 "counts": out["counts"],
                 "rows": out["rows"],
+                # Spec 061 R-6: routine items commit with the panel's one
+                # confirmation; sensitive ones ask again, with reasons.
+                "sensitivity": {
+                    "class": "SENSITIVE" if reasons else "ROUTINE",
+                    "reasons": reasons},
             },
             preconditions={"digest": out["digest"]},
             target_label=label,
             warnings=tuple(out["warnings"]),
+            destructive=bool(reasons),
         )
 
     def apply(item: Any, ctx: CommitContext) -> ApplyResult:
@@ -127,7 +134,10 @@ def build_operation(service: Optional[WriteService] = None) -> Operation:
                 expected_digest=item.preconditions.get("digest", ""),
                 item_id=ctx.item_id, change_set_id=ctx.change_set_id,
                 proposer=ctx.proposer_id, committer=ctx.committer_id,
-                preview_hash=ctx.preview_hash)
+                preview_hash=ctx.preview_hash,
+                # Spec 061 R-6: a routine item is committed only while it
+                # is still routine (re-derived before anything is kept).
+                expect_routine=not getattr(item, "destructive", True))
         except DataAccessError as err:
             return ApplyResult(ItemResult.FAILED, err.code,
                                {"message": err.message[:300]})

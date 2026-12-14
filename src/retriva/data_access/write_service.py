@@ -50,6 +50,43 @@ class WriteLimits:
     statement_timeout_ms: int = 10_000
     max_rows_per_item: int = 200
     max_rows_per_change_set: int = 1_000
+    #: Spec 061 R-6: an item changing more rows is sensitive.
+    sensitive_rows: int = 50
+
+
+def sensitivity(changes: List[Dict[str, Any]],
+                tables: Dict[str, Any],
+                sensitive_rows: int) -> List[str]:
+    """Spec 061 R-6: why a write item is sensitive (empty: routine).
+    Derived from the prepared rows only, never from the model or the
+    request."""
+    reasons: List[str] = []
+    deleted = sum(1 for c in changes if c["operation"] == "DELETE")
+    if deleted:
+        reasons.append(f"deletes {deleted} row(s)")
+    seen: List[str] = []
+    for c in changes:
+        table = tables.get(c["table"])
+        if table is None:
+            continue
+        if table.always_sensitive and c["operation"] != "DELETE":
+            item = f"changes {table.name}"
+            if item not in seen:
+                seen.append(item)
+            continue
+        if c["operation"] != "UPDATE":
+            continue
+        before, after = c.get("before") or {}, c.get("after") or {}
+        for col in table.sensitive_columns:
+            if before.get(col) != after.get(col):
+                item = f"changes {col} of {table.name}"
+                if item not in seen:
+                    seen.append(item)
+    reasons.extend(seen)
+    if len(changes) > sensitive_rows:
+        reasons.append(f"changes {len(changes)} rows (more than "
+                       f"{sensitive_rows})")
+    return reasons
 
 
 @dataclass
@@ -408,9 +445,22 @@ class WriteService:
                 raise _DerivedConflict(table, {**c["after"], **updates},
                                        exc) from None
 
+    def _full_view_permitted(self, principal: str, name: str) -> bool:
+        """Spec 061 R-3: a full-read view under the table's own name that
+        this principal may read."""
+        try:
+            from retriva.data_access import views as view_catalog
+            view = next((v for v in view_catalog.valid_views()
+                         if v.name == name), None)
+        except Exception:  # noqa: BLE001 - the view catalog is optional
+            return False
+        return view is not None and bool(
+            self._can(principal, view.read_permission))
+
     def _unique_conflict(self, conn, tenant: str, exc: Exception,
                          table: Optional["catalog.WritableTable"],
-                         row: Optional[Dict[str, Any]]) -> DataAccessError:
+                         row: Optional[Dict[str, Any]], *,
+                         actor: str = "") -> DataAccessError:
         """Spec 060 R-4: an actionable UNIQUE_VIOLATION.  Names the
         constraint and the conflicting key, says whether the row already
         holding it belongs to the same organization (when the proposed
@@ -444,6 +494,11 @@ class WriteService:
                     else "OTHER_ORGANIZATION")
                 conflict["organization_id"] = row.get("organization_id")
         view = table.read_view if table is not None else None
+        if table is not None and actor and self._full_view_permitted(
+                actor, table.name):
+            # Spec 061 R-3: a full-rights principal reads the table's
+            # own name (the full-read view of the same name).
+            view = table.name
         conflict["read_view"] = view
         parts = [f"{constraint or 'a unique index'} refused the change"]
         if detail:
@@ -565,13 +620,15 @@ class WriteService:
                 except _DerivedConflict as dc:
                     conn.rollback()
                     raise self._unique_conflict(
-                        conn, tenant, dc.exc, dc.table, dc.row) from None
+                        conn, tenant, dc.exc, dc.table, dc.row,
+                        actor=actor) from None
                 except Exception as exc:
                     conn.rollback()
                     import psycopg2.errors as pgerr
                     if isinstance(exc, pgerr.UniqueViolation):
                         raise self._unique_conflict(
-                            conn, tenant, exc, None, None) from None
+                            conn, tenant, exc, None, None,
+                            actor=actor) from None
                     raise _map_write_error(exc) from None
             if keep is None:
                 conn.rollback()     # a preview never persists anything
@@ -638,11 +695,16 @@ class WriteService:
             "rows": preview_rows(execution.changes, tables),
             "warnings": warnings,
             "purpose": purpose,
+            # Spec 061 R-6: the digest binds these rows, so the commit of
+            # the same item has the same class.
+            "sensitivity": sensitivity(execution.changes, tables,
+                                       self._limits.sensitive_rows),
         }
 
     def commit(self, *, sql: str, purpose: str, core_tenant: str,
                expected_digest: str, item_id: str, change_set_id: str,
-               proposer: str, committer: str, preview_hash: str
+               proposer: str, committer: str, preview_hash: str,
+               expect_routine: bool = False
                ) -> Tuple[str, Dict[str, Any]]:
         """Returns ``(outcome, result)`` with outcome ``APPLIED`` or
         ``STALE``; raises :class:`DataAccessError` on a refusal."""
@@ -657,6 +719,13 @@ class WriteService:
         def keep(cur, execution: Execution) -> None:
             self._bound(execution)
             if execution.digest != expected_digest:
+                stale["value"] = True
+                raise _Stale()
+            if expect_routine and sensitivity(
+                    execution.changes, self._tables(),
+                    self._limits.sensitive_rows):
+                # Spec 061 R-6: confirmed once as routine, now sensitive
+                # (the threshold or a declaration changed): not kept.
                 stale["value"] = True
                 raise _Stale()
             tables = sorted({c["table"] for c in execution.changes})
@@ -682,7 +751,10 @@ class WriteService:
             raise
         result = {"write_id": execution.write_id,
                   "row_count": len(execution.changes),
-                  "tables": sorted({c["table"] for c in execution.changes})}
+                  "tables": sorted({c["table"] for c in execution.changes}),
+                  "sensitivity": sensitivity(execution.changes,
+                                             self._tables(),
+                                             self._limits.sensitive_rows)}
         _log.info("generic write committed: write_id=%s tables=%s rows=%s "
                   "duration_ms=%s", execution.write_id, result["tables"],
                   result["row_count"],
@@ -752,7 +824,8 @@ def get_write_service() -> WriteService:
                 statement_timeout_ms=settings.data_write_statement_timeout_ms,
                 max_rows_per_item=settings.data_write_max_rows_per_item,
                 max_rows_per_change_set=(
-                    settings.data_write_max_rows_per_change_set)),
+                    settings.data_write_max_rows_per_change_set),
+                sensitive_rows=settings.data_write_sensitive_rows),
             can=default_role_checker(default_permissions(
                 settings.change_sets_default_permissions)),
             pending_rows=_pending_rows_in_open_set)

@@ -384,6 +384,9 @@ class Settings(BaseSettings):
     data_write_statement_timeout_ms: int = 10_000
     data_write_max_rows_per_item: int = 200
     data_write_max_rows_per_change_set: int = 1_000
+    # Spec 061 R-6: an item changing more rows asks for the second,
+    # explicit confirmation (deletes and identity columns always do).
+    data_write_sensitive_rows: int = 50
 
     # ── Workspace: sandboxed Python over session files (Spec 053 §7) ─────
     # When False (default), /api/v2/workspace answers 404.  The runner is

@@ -70,6 +70,25 @@ def _writes_enabled() -> bool:
     return bool(settings.data_write_enabled)
 
 
+#: Spec 061 R-1: the permission of the full-read views.
+READ_ALL_PERMISSION = "data:READ_ALL"
+
+
+@router.get("/capabilities")
+def capabilities(request: Request):
+    """Spec 061 R-5: what the caller may do with data, as booleans only
+    (the Gateway's admission of a full-rights principal)."""
+    _enabled()
+    principal = _principal(request)
+    from retriva.config import settings
+    from retriva.data_access.write_service import WRITE_PERMISSION
+    can = get_query_service().has_permission
+    return {"read_all": bool(can(principal, READ_ALL_PERMISSION)),
+            "write": bool(_writes_enabled()
+                          and can(principal, WRITE_PERMISSION)),
+            "change_sets": bool(settings.change_sets_enabled)}
+
+
 @router.get("/views")
 def list_views(request: Request):
     _enabled()
@@ -97,7 +116,18 @@ def describe_view(name: str, request: Request):
             from retriva.data_access.write_service import get_write_service
             for table in get_write_service().list_tables(principal):
                 if table["name"] == name:
-                    return dict(table, writable=True)
+                    # Spec 061 R-2: a full-read view of the same name
+                    # describes every readable column; the write
+                    # declaration says what may be written.
+                    try:
+                        view = get_query_service().describe_view(
+                            principal, name)
+                    except DataAccessError:
+                        return dict(table, writable=True)
+                    return dict(table, writable=True, readable={
+                        k: view[k] for k in ("description", "columns",
+                                             "keys", "examples")
+                        if k in view})
         return get_query_service().describe_view(principal, name)
     except DataAccessError as err:
         return _error(err)

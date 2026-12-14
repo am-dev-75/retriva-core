@@ -85,6 +85,15 @@ class TooManyItems(ChangeSetError):
 PermissionChecker = Callable[[str, str], bool]
 
 
+def _item_destructive(declared: bool, item: Optional[bool]) -> bool:
+    """Spec 061 R-6: a destructive declaration may mark a routine item
+    non-destructive; nothing may make a destructive item routine
+    otherwise."""
+    if item is None:
+        return declared
+    return bool(item) if declared else (declared or bool(item))
+
+
 def default_role_checker(granted: Iterable[str] = ("*",)) -> PermissionChecker:
     """The default role before Entra (Spec 052 OP-1): every permission
     (``*``), or an explicit list; ``<module>:*`` grants a whole module."""
@@ -213,7 +222,8 @@ class ChangeSetService:
             target_label=prepared.target_label,
             warnings=tuple(prepared.warnings),
             permission=decl.permission, effect=decl.effect.value,
-            destructive=decl.destructive,
+            destructive=_item_destructive(decl.destructive,
+                                          prepared.destructive),
             reversibility=decl.reversibility.value,
             proposer_id=principal_id,
             can_commit_proposer=bool(self._can(principal_id,

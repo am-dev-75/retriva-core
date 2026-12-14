@@ -201,6 +201,10 @@ class PreparedChange:
     preconditions: Dict[str, str] = field(default_factory=dict)
     target_label: Optional[str] = None
     warnings: Tuple[str, ...] = ()
+    #: Spec 061 R-6: the item's own class, when the operation decides it
+    #: per item (``None``: the declaration's).  A destructive declaration
+    #: may mark a routine item ``False``; any item may be marked ``True``.
+    destructive: Optional[bool] = None
 
 
 @dataclass(frozen=True)

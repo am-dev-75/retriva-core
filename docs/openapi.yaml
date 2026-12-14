@@ -5345,6 +5345,13 @@ paths:
       operationId: data_status
       responses:
         '200': {description: Reader configured, validation outcome, invalid views with reasons}
+  /api/v2/data/capabilities:
+    get:
+      tags: [data]
+      summary: 'Spec 061: what the caller may do with data (read_all, write, change_sets booleans)'
+      operationId: data_capabilities
+      responses:
+        '200': {description: 'Booleans read_all, write and change_sets'}
   /api/v2/data/views:
     get:
       tags: [data]

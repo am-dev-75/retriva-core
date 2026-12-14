@@ -70,6 +70,12 @@ class WritableTable:
     #: Spec 060 R-4: the assistant view that reads this table, if any
     #: (for example ``crm.organization_domains``); named in a conflict.
     read_view: Optional[str] = None
+    #: Spec 061 R-6: changing one of these columns makes a write item
+    #: sensitive (for example the legal name, country, status).
+    sensitive_columns: Tuple[str, ...] = ()
+    #: Spec 061 R-6: every change of this table is sensitive (for example
+    #: identifiers).
+    always_sensitive: bool = False
 
     def __post_init__(self) -> None:
         if not _TABLE_RE.match(self.name):
@@ -129,6 +135,10 @@ class WritableTable:
                 self.read_view):
             raise ValueError(f"{self.name}: invalid read_view "
                              f"{self.read_view!r}")
+        unknown = set(self.sensitive_columns) - set(names)
+        if unknown:
+            raise ValueError(f"{self.name}: sensitive columns not among "
+                             f"columns: {sorted(unknown)}")
 
     @property
     def filter_columns(self) -> Tuple[str, ...]:

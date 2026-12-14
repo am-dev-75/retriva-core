@@ -23,7 +23,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 _CATALOG_NAME_RE = re.compile(r"^[a-z][a-z0-9_]{1,30}\.[a-z][a-z0-9_]{1,62}$")
 _SQL_IDENT_RE = re.compile(r"^[a-z][a-z0-9_]{0,62}$")
 _VIEW_SCHEMA_RE = re.compile(r"^views_[a-z][a-z0-9_]{0,55}$")
-_PERMISSION_RE = re.compile(r"^[a-z][a-z0-9_.:-]{1,80}$")
+_PERMISSION_RE = re.compile(r"^[a-z][A-Za-z0-9_.:-]{1,80}$")
 
 #: The single source this pack implements (spec §5.4).
 SOURCE_CORE_PG = "core_pg"
