@@ -1,6 +1,7 @@
 # Tasks — Full-Rights Data Control with Confirmation by Sensitivity (Spec 061)
 
-Status: PROPOSED (2026-12-14). Implementation NOT AUTHORIZED.
+Status: ACCEPTED (2026-12-14) at the defaults of every open point.
+Phases 1 to 4 are authorized; Phase 5 (rollout on cust_0007) is owner-reserved.
 
 ## Phase 1 — CRM
 - [ ] 1.1 Migration V022 (up and down): one `views_full.<schema>__<table>`

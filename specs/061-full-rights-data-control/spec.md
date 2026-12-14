@@ -1,7 +1,8 @@
 # Spec 061 — Full-Rights Data Control with Confirmation by Sensitivity
 
-- **Status:** PROPOSED — 2026-12-14. Owner acceptance reserved;
-  implementation NOT AUTHORIZED.
+- **Status:** ACCEPTED — 2026-12-14, by the owner, at the proposed
+  defaults of every open point. Phases 1 to 4 are authorized; Phase 5
+  (rollout on `cust_0007`) is owner-reserved.
 - **Amends:**
   - Spec 053 I-10 (minimization): it no longer applies to principals
     holding the new permission `data:READ_ALL`. Other principals keep
