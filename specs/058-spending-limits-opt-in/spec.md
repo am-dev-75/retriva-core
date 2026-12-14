@@ -1,9 +1,10 @@
 # Spec 058 — Spending Limits Are Opt-In
 
-- **Status:** PROPOSED — 2026-12-14. Owner acceptance reserved;
-  implementation not authorized. Revised the same day: token ceilings
-  are spending caps too. Token spend is also capped upstream, in the
-  provider plan.
+- **Status:** ACCEPTED — 2026-12-14, by the owner, at the proposed
+  defaults of every open point (OP-1 to OP-5). Phases 1, 1b, 2 and 3
+  are authorized; Phase 4 (rollout on `cust_0007`) is owner-reserved.
+  (Proposed and revised the same day: token ceilings are spending caps
+  too.)
 - **Amends:**
   - Spec 037 (Creditsafe budgets) and Spec 055 (paid ACP enrichment
     daily limits): a zero budget is no longer the default.

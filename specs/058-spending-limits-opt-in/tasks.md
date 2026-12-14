@@ -1,7 +1,7 @@
 # Tasks — Spending Limits Are Opt-In (Spec 058)
 
-Status: PROPOSED (2026-12-14). Nothing below is authorized until the
-owner accepts the spec.
+Status: ACCEPTED (2026-12-14) at the defaults of OP-1 to OP-5. Phases 1,
+1b, 2 and 3 authorized; Phase 4 owner-reserved.
 
 ## Phase 1 — Gateway
 - [ ] 1.1 `AGENT_MAX_TOOL_ITERATIONS`, `DATA_QUERY_CALLS_PER_TURN` and
