@@ -62,4 +62,53 @@ Deviations:
   and guide `c7c67538c4fc9f758c4b7271cb275ff573c2e368`.
 
 ## Phase 5 — cust_0007 (owner-reserved)
-- [ ] 5.1 Rebuild; acceptance item 8 live; gate record.
+- [x] 5.1 Rebuild; acceptance item 8 live; gate record.
+
+## Gate record — Phase 5, cust_0007 (2026-12-14, at the owner's request)
+
+- Rollback tags: `retriva-core:pre-spec062`, `retriva-ingestion:pre-spec062`,
+  `retriva-gateway:pre-spec062`, `retriva-webui:pre-spec062`,
+  `retriva-core-base:pre-spec062`.
+- Rebuild of core, ingestion, worker, gateway and webui:
+  - The first attempt stopped in the WebUI image build, before any
+    container was replaced. `npm run build` (`tsc -b`) rejected the
+    typing of one test.
+  - Fixed in WebUI `835293a43491e15ab1e268b756409f0984e4d491`; the
+    second rebuild succeeded and every service is healthy.
+- Acceptance item 1, measured live with headless Chrome (DevTools
+  protocol) on the "Enrichment" conversation, viewport 1809×1000 (the
+  screenshot's page area):
+
+  | Element | Measure |
+  |---|---|
+  | Header row | 48 px |
+  | Transcript | 810 px, 81% of the height (about 27% before) |
+  | Bar | 23 px |
+  | Composer area | 103 px |
+  | Heading | none |
+  | Source selector | in the header row |
+  | Drawer | closed |
+  | Transcript width | 1200 px |
+  | Drawer open (files) | 420 px wide, transcript still 825 px wide |
+
+- Preview, live, aggregates only:
+  - CSV files are cut at 100 rows, with totals of 440, 474 and 967.
+  - Workbooks give an upload with 6 sheets and a derived file with 1
+    sheet, both cut at 100 rows.
+  - Seven `.txt` files under 64 KiB come back whole.
+  - A file asked for under another session's id is refused (404).
+- Acceptance item 8, in the test conversation
+  `conv_acd9e2e0db19444b92f5c887a34620ac`. The request was to prepare
+  the full city and region fill in blocks of at most 50 rows. The
+  assistant made 2 workspace runs and 5 `propose_data__write_sql`
+  calls:
+  - derived files: 4 before and 4 after, so no `.txt` user file;
+  - pending items: 6 (earlier), 50, 50, 50, 50 and 9 rows, all
+    ROUTINE, none asking for a target confirmation, none committed.
+- Observations:
+  - The files created before this spec carry no role and stay user
+    files (OP-3), so the Enrichment conversation still lists its old
+    `.txt` files.
+  - The 6-row trial block of the earlier turn overlaps the first full
+    block; the assistant said so and asked the owner to discard one.
+
