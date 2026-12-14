@@ -94,7 +94,7 @@ def _attachment_to_response(rec: AttachmentRecord) -> dict:
 #: The provenance keys the attachment record exposes (Spec 053
 #: DerivedAttachmentFields); absent keys are left out.
 _DERIVED_KEYS = ("derived_from", "workspace_run_id", "query_id",
-                 "code_sha256", "image_digest")
+                 "code_sha256", "image_digest", "role")
 
 
 def _derived_fields(provenance) -> dict:
@@ -200,6 +200,25 @@ async def download_attachment(session_id: str, attachment_id: str):
         headers={"Content-Disposition": f'attachment; filename="{safe}"',
                  "X-Content-Type-Options": "nosniff"},
     )
+
+
+@router.get("/{session_id}/attachments/{attachment_id}/preview")
+async def preview_attachment(session_id: str, attachment_id: str):
+    """Spec 062 R-6: a bounded, read-only preview of a session file, under
+    the same checks as the download.  Values are returned as text; the
+    page renders them as text only."""
+    from retriva.ingestion_api.file_preview import preview_file
+    service = AttachmentService()
+    try:
+        rec = service.get_usable(attachment_id, session_id)
+    except AttachmentExpiredError:
+        raise _expired()
+    if rec is None:
+        raise HTTPException(status_code=404, detail="Attachment not found")
+    path = service.file_path(rec)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Attachment file missing")
+    return preview_file(path, rec.original_filename, rec.media_type)
 
 
 @router.post("/{session_id}/attachments/{attachment_id}/parse")

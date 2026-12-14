@@ -153,7 +153,7 @@ def test_a26_outputs_registered_as_derived_with_provenance(ws_db,
         "derived_from": [{"attachment_id": src.attachment_id,
                           "sha256": hashlib.sha256(CSV).hexdigest()}],
         "code_sha256": hashlib.sha256(code.encode()).hexdigest(),
-        "image_digest": "d" * 64}
+        "image_digest": "d" * 64, "role": "USER"}
     # The API record exposes the pinned derived fields.
     body = _attachment_to_response(rec)
     assert body["origin"] == "DERIVED"
@@ -237,7 +237,7 @@ def test_a25_other_session_input_refused_before_the_runner(ws_db,
 
 
 @pytest.mark.parametrize("outputs", [
-    [], ["../x.csv"], ["a/b.csv"], [".hidden.csv"], ["chart.png"],
+    ["../x.csv"], ["a/b.csv"], [".hidden.csv"], ["chart.png"],
     ["a.csv", "a.csv"], [f"o{i}.csv" for i in range(6)]])
 def test_invalid_outputs_refused_before_the_runner(ws_db, attachments,
                                                    outputs):
@@ -378,3 +378,79 @@ def test_end_to_end_with_the_real_runner(ws_db, attachments):
         assert len(rec.provenance["image_digest"]) == 64
     finally:
         gen.close()
+
+
+# --- Spec 062 R-5: user and working files -----------------------------------------
+
+def test_spec062_a_run_may_declare_no_output(ws_db, attachments):
+    runner = FakeRunner(_ok([]))
+    out = _run(_service(ws_db, attachments, runner), [], outputs=[])
+    assert out["status"] == "SUCCEEDED" and out["outputs"] == []
+    assert "missing_outputs" not in out
+    assert runner.calls[0]["outputs"] == []
+
+
+def test_spec062_working_outputs_are_stored_with_their_role(ws_db,
+                                                            attachments):
+    runner = FakeRunner(_ok([("result.csv", b"a\n1\n"),
+                             ("b0.txt", b"UPDATE x SET y = 1")]))
+    svc = _service(ws_db, attachments, runner)
+    out = svc.run(tenant_id=T, principal="user-1", session_id=SESSION,
+                  code="print(1)", inputs=[], outputs=["result.csv"],
+                  working_outputs=["b0.txt"])
+    assert runner.calls[0]["outputs"] == ["result.csv", "b0.txt"]
+    roles = {o["name"]: o["role"] for o in out["outputs"]}
+    assert roles == {"result.csv": "USER", "b0.txt": "WORKING"}
+    listed = {r["original_filename"]: r.get("role") for r in
+              (_attachment_to_response(a) for a in attachments.list(SESSION))}
+    assert listed["b0.txt"] == "WORKING" and listed["result.csv"] == "USER"
+
+
+@pytest.mark.parametrize("outputs, working", [
+    (["a.csv"], ["a.csv"]),                                  # not distinct
+    ([f"o{i}.csv" for i in range(3)], [f"w{i}.txt" for i in range(3)]),
+    ([], ["../w.txt"]),
+])
+def test_spec062_working_outputs_are_checked_like_outputs(ws_db, attachments,
+                                                          outputs, working):
+    runner = FakeRunner(_ok([]))
+    with pytest.raises(ws.WorkspaceError) as info:
+        _service(ws_db, attachments, runner).run(
+            tenant_id=T, principal="user-1", session_id=SESSION,
+            code="print(1)", inputs=[], outputs=outputs,
+            working_outputs=working)
+    assert info.value.code == "INVALID_OUTPUT_NAME"
+    assert runner.calls == []
+
+
+def test_spec062_a_file_without_role_has_none_in_the_record(attachments):
+    rec = _upload(attachments, SESSION)
+    assert "role" not in _attachment_to_response(rec)      # page: USER
+
+
+# --- Spec 062 R-6: the preview route -------------------------------------------
+
+def _client():
+    from retriva.ingestion_api.routers import v2_sessions
+    app = FastAPI()
+    app.include_router(v2_sessions.router)
+    return TestClient(app)
+
+
+def test_spec062_preview_is_session_scoped(attachments):
+    rec = _upload(attachments, SESSION)
+    prefix = v2_prefix()
+    ok = _client().get(f"{prefix}/{SESSION}/attachments/"
+                       f"{rec.attachment_id}/preview")
+    assert ok.status_code == 200
+    body = ok.json()
+    assert body["kind"] == "table" and body["columns"] == ["vat", "name"]
+    assert body["total_rows"] == 3 and body["truncated"] is False
+    other = _client().get(f"{prefix}/{OTHER}/attachments/"
+                          f"{rec.attachment_id}/preview")
+    assert other.status_code == 404
+
+
+def v2_prefix():
+    from retriva.ingestion_api.routers import v2_sessions
+    return v2_sessions.router.prefix

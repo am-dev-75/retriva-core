@@ -198,12 +198,17 @@ class WorkspaceService:
     # -- checks --------------------------------------------------------------
 
     @staticmethod
-    def _check_outputs(outputs: Sequence[str]) -> List[str]:
-        if not isinstance(outputs, (list, tuple)) or not outputs \
-                or len(outputs) > MAX_OUTPUTS:
+    def _check_outputs(outputs: Sequence[str],
+                       working: Sequence[str] = ()) -> List[str]:
+        # Spec 062 R-5: zero outputs are allowed (the program may only
+        # print); user and working files share the cap.
+        if not isinstance(outputs, (list, tuple)) \
+                or not isinstance(working, (list, tuple)) \
+                or len(outputs) + len(working) > MAX_OUTPUTS:
             raise WorkspaceError("INVALID_OUTPUT_NAME",
-                                 f"declare 1 to {MAX_OUTPUTS} output files")
-        names = list(outputs)
+                                 f"declare at most {MAX_OUTPUTS} output "
+                                 "files in all")
+        names = list(outputs) + list(working)
         if len(set(names)) != len(names):
             raise WorkspaceError("INVALID_OUTPUT_NAME",
                                  "output names must be distinct")
@@ -250,14 +255,16 @@ class WorkspaceService:
     def run(self, *, tenant_id: str, principal: str, session_id: str,
             code: str, inputs: Sequence[str], outputs: Sequence[str],
             purpose: Optional[str] = None,
-            correlation_id: Optional[str] = None) -> Dict[str, Any]:
+            correlation_id: Optional[str] = None,
+            working_outputs: Sequence[str] = ()) -> Dict[str, Any]:
         if not session_id:
             raise WorkspaceError("INVALID_REQUEST", "a session is required")
         if not isinstance(code, str) or not code.strip() \
                 or len(code) > MAX_CODE_CHARS:
             raise WorkspaceError("INVALID_REQUEST",
                                  f"code must be 1-{MAX_CODE_CHARS} characters")
-        names = self._check_outputs(outputs)
+        names = self._check_outputs(outputs, working_outputs)
+        working = set(working_outputs)
         loaded = self._load_inputs(session_id, inputs)
         run_id = "w_" + uuid.uuid4().hex
         code_sha = hashlib.sha256(code.encode("utf-8")).hexdigest()
@@ -290,7 +297,8 @@ class WorkspaceService:
         if status == "SUCCEEDED":
             registered, rejected = self._register(result.get("outputs") or [], names,
                                         session_id, principal, run_id,
-                                        code_sha, digest, input_refs)
+                                        code_sha, digest, input_refs,
+                                        working=working)
         self._finish(run_id, tenant_id, status=status, limit=limit,
                      exit_code=result.get("exit_code"),
                      outputs=[{k: o[k] for k in
@@ -320,7 +328,7 @@ class WorkspaceService:
         return out
 
     def _register(self, files, declared, session_id, principal, run_id,
-                  code_sha, digest, input_refs):
+                  code_sha, digest, input_refs, working=frozenset()):
         out: List[Dict[str, Any]] = []
         rejected: List[str] = []
         for item in files:
@@ -334,6 +342,8 @@ class WorkspaceService:
                                   "sha256": i["sha256"]}
                                  for i in input_refs],
                 "code_sha256": code_sha, "image_digest": digest,
+                # Spec 062 R-5: a file for the person, or a working file.
+                "role": "WORKING" if name in working else "USER",
             }
             try:
                 record = self._save(
@@ -348,7 +358,7 @@ class WorkspaceService:
                 continue
             entry = {"name": name, "attachment_id": record.attachment_id,
                      "sha256": hashlib.sha256(data).hexdigest(),
-                     "size_bytes": len(data)}
+                     "size_bytes": len(data), "role": provenance["role"]}
             shape = table_shape(name, data)
             if shape:
                 entry.update(shape)
