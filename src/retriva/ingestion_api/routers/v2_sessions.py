@@ -48,7 +48,10 @@ from fastapi.responses import Response
 
 from retriva.logger import get_logger
 from retriva.session.artifacts import SessionArtifactService
-from retriva.session.attachments import AttachmentService, AttachmentValidationError
+from retriva.session.attachments import (
+    AttachmentExpiredError, AttachmentService, AttachmentValidationError,
+    is_expired,
+)
 from retriva.session.models import (
     ArtifactStatus,
     AttachmentRecord,
@@ -80,6 +83,8 @@ def _attachment_to_response(rec: AttachmentRecord) -> dict:
         "parsed_element_count": rec.parsed_element_count,
         "parse_warnings": rec.parse_warnings,
         "failure_info": rec.failure_info,
+        # Spec 042 R2-6 (additive): past its lifetime; listed, never read.
+        "expired": is_expired(rec),
         # Spec 053 (additive): UPLOAD, or DERIVED with how it was made.
         "origin": rec.origin or "UPLOAD",
         **_derived_fields(rec.provenance),
@@ -97,6 +102,12 @@ def _derived_fields(provenance) -> dict:
         return {}
     return {k: provenance[k] for k in _DERIVED_KEYS
             if provenance.get(k) is not None}
+
+
+def _expired() -> HTTPException:
+    return HTTPException(status_code=410, detail={
+        "code": "ATTACHMENT_EXPIRED",
+        "message": "This attachment has expired; upload it again."})
 
 
 def _artifact_to_response(rec: SessionArtifactRecord) -> dict:
@@ -173,7 +184,10 @@ async def download_attachment(session_id: str, attachment_id: str):
     """Spec 053 §7.5: download a session file (an upload or a derived
     file).  Session-scoped like every attachment route."""
     service = AttachmentService()
-    rec = service.get(attachment_id, session_id)
+    try:
+        rec = service.get_usable(attachment_id, session_id)
+    except AttachmentExpiredError:
+        raise _expired()
     if rec is None:
         raise HTTPException(status_code=404, detail="Attachment not found")
     path = service.file_path(rec)
@@ -198,6 +212,8 @@ async def parse_attachment(session_id: str, attachment_id: str):
     service = AttachmentService()
     try:
         parsed = service.parse(attachment_id, session_id)
+    except AttachmentExpiredError:
+        raise _expired()
     except AttachmentValidationError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:

@@ -97,6 +97,26 @@ class AttachmentValidationError(ValueError):
     """Raised when an attachment fails validation."""
 
 
+class AttachmentExpiredError(AttachmentValidationError):
+    """Raised when an attachment past its lifetime is used (Spec 042
+    R2-6): it may still be listed, as expired, but never read."""
+
+
+def is_expired(record: AttachmentRecord,
+               now: Optional[datetime] = None) -> bool:
+    """True when the attachment is past its lifetime or was expired by
+    the sweep, whether or not the sweep has run yet."""
+    if record.status == AttachmentStatus.EXPIRED:
+        return True
+    try:
+        expires = datetime.fromisoformat(record.expiration_time)
+    except (TypeError, ValueError):
+        return True
+    if expires.tzinfo is None:
+        expires = expires.replace(tzinfo=timezone.utc)
+    return expires <= (now or datetime.now(timezone.utc))
+
+
 # ---------------------------------------------------------------------------
 # Service
 # ---------------------------------------------------------------------------
@@ -366,6 +386,18 @@ class AttachmentService:
     def get(self, attachment_id: str, session_id: str) -> Optional[AttachmentRecord]:
         return self._store.get_attachment(attachment_id, session_id)
 
+    def get_usable(self, attachment_id: str,
+                   session_id: str) -> Optional[AttachmentRecord]:
+        """The record, if it may be read now; ``None`` when absent.
+
+        Raises ``AttachmentExpiredError`` for an attachment past its
+        lifetime: every read path (download, parse, workspace) goes
+        through here, so a stale reference fails safely."""
+        record = self._store.get_attachment(attachment_id, session_id)
+        if record is not None and is_expired(record):
+            raise AttachmentExpiredError("Attachment has expired")
+        return record
+
     def list(self, session_id: str) -> List[AttachmentRecord]:
         return self._store.list_attachments(session_id)
 
@@ -383,7 +415,7 @@ class AttachmentService:
         Reuses the existing parser registry.  The parsed representation is
         returned in-memory; it is not persisted to the KB, Qdrant, or graph.
         """
-        record = self._store.get_attachment(attachment_id, session_id)
+        record = self.get_usable(attachment_id, session_id)
         if record is None:
             raise AttachmentValidationError(
                 f"Attachment not found: {attachment_id} (session {session_id})"

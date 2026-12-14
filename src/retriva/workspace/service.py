@@ -435,10 +435,23 @@ def get_workspace_service() -> WorkspaceService:
             get_platform_settings(), limits=limits,
             runner=HttpRunner(settings.workspace_runner_url,
                               timeout_s=limits.wall_time_s + 30),
-            get_attachment=attachments.get,
+            get_attachment=_usable_or_none(attachments),
             read_attachment=lambda r: attachments.file_path(r).read_bytes(),
             save_attachment=attachments.upload)
     return _service
+
+
+def _usable_or_none(attachments):
+    """Spec 042 R2-6: an expired attachment is refused like an absent
+    one, before the runner is called."""
+    from retriva.session.attachments import AttachmentExpiredError
+
+    def get(attachment_id: str, session_id: str):
+        try:
+            return attachments.get_usable(attachment_id, session_id)
+        except AttachmentExpiredError:
+            return None
+    return get
 
 
 def reset_workspace_service() -> None:
