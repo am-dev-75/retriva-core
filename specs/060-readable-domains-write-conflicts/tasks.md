@@ -16,7 +16,7 @@ Phases 1 and 2 are authorized; Phase 3 (rollout on cust_0007) is owner-reserved.
 - [x] 2.3 Tests for acceptance items 4–7; full suites.
 
 ## Phase 3 — cust_0007 (owner-reserved)
-- [ ] 3.1 Migration, rebuild, acceptance item 8 live; gate record.
+- [x] 3.1 Migration, rebuild, acceptance item 8 live; gate record.
 
 ## Gate record — Phases 1–2 (2026-12-14)
 
@@ -47,5 +47,15 @@ Deviations:
    comes from a new optional declaration field, outside the catalog
    digest.
 
-Phase 3 (V021 on cust_0007, rebuild, acceptance item 8) is
-owner-reserved and not done.
+## Gate record — Phase 3, cust_0007 (2026-12-14, at the owner's request)
+
+- Rebuilt with Spec 059 Phase 4 (same rollback tags `*:pre-spec059`).
+- `scripts/manage.sh db-migrate`: CRM revision 21 (V021) applied;
+  `db-verify` ok for Core and CRM; ingestion and worker restarted.
+- Acceptance item 8, in the test conversation `conv_acd9e2e0db19444b92f5c887a34620ac`: for the 440
+  companies of the Enrichment file the assistant read
+  `crm.organization_domains`, reported 440 domains already on the same
+  company, 0 new, 0 on another company, and proposed no write.
+- Observation, outside this spec: phrasing the request with a negation
+  ("che non sono già registrati") is vetoed by Spec 050 safety to
+  PURE_READ, where the workspace and propose tools are not admitted.

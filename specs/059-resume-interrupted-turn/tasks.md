@@ -23,7 +23,7 @@ Phases 1, 2 and 3 are authorized; Phase 4 (rollout on cust_0007) is owner-reserv
 - [x] 3.1 The user guide's `limits` page (R-7).
 
 ## Phase 4 — cust_0007 (owner-reserved)
-- [ ] 4.1 Rebuild; acceptance item 11 live; gate record.
+- [x] 4.1 Rebuild; acceptance item 11 live; gate record.
 
 ## Gate record — Phases 1–3 (2026-12-14)
 
@@ -71,5 +71,19 @@ Deviations:
 4. **Unknown admission.** A stored admission outside the closed list
    narrows to `READ_ARTIFACT` (never higher, P-3).
 
-Phase 4 (cust_0007 rebuild, acceptance item 11) is owner-reserved and
-not done.
+## Gate record — Phase 4, cust_0007 (2026-12-14, at the owner's request)
+
+- Rollback tags: `retriva-core:pre-spec059`, `retriva-ingestion:pre-spec059`,
+  `retriva-gateway:pre-spec059`, `retriva-webui:pre-spec059`.
+- Rebuilt: `ENV_FILE=.env.cust_0007 scripts/manage.sh rebuild retriva-core
+  retriva-ingestion retriva-worker retriva-gateway retriva-webui`.
+- Acceptance item 11, in the test conversation `conv_acd9e2e0db19444b92f5c887a34620ac` (with a copy of
+  the Enrichment file, uploaded and derived in the session):
+  a long DATA turn was stopped by a client disconnect (cancelled at
+  iteration 4; stored `interrupted.reason=CANCELLED` with the request
+  id); «continua» was then routed with `plane_source=resume`,
+  `resume_reason=CANCELLED`, planes DATA, admission FULL, no router
+  call, and the agent continued the original request.
+- Observation, outside this spec: the resumed request (compare city and
+  region with the CRM) could not finish, because no data view exposes
+  the CRM's city and region.
