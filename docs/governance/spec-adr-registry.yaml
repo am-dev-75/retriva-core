@@ -1142,8 +1142,10 @@ specifications:
       variables; amends Spec 037 and Spec 055 (a zero budget no longer
       the default), Spec 042 D-7 (the 8000-token history cap) and the
       Gateway agent-loop caps (tool iterations, data queries and
-      workspace runs per turn); safety and integrity limits unchanged;
-      no companion ADR
+      workspace runs per turn); revised the same day so that the Core
+      output-token ceilings (CHAT_MAX_TOKENS, TASK_MAX_TOKENS,
+      VISUAL_MAX_TOKENS) are spending caps too, unset meaning max_tokens
+      omitted; safety and integrity limits unchanged; no companion ADR
 
 adrs:
   - number: "001"

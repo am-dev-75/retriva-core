@@ -16,6 +16,12 @@ owner accepts the spec.
 - [ ] 1.6 Readiness reports the spending limits (R-6).
 - [ ] 1.7 Tests, including the §3.2 regressions; full suite.
 
+## Phase 1b — Core
+- [ ] 1b.1 `CHAT_MAX_TOKENS`, `TASK_MAX_TOKENS` and `VISUAL_MAX_TOKENS`
+      are optional; unset means `max_tokens` is omitted (R-8).
+- [ ] 1b.2 The truncation notice names the variable only when it is set.
+- [ ] 1b.3 Tests; full suite.
+
 ## Phase 2 — CRM
 - [ ] 2.1 The Apollo and Creditsafe budgets and daily limits are
       optional; unset means no limit; 0 blocks the category (OP-2).
@@ -30,5 +36,6 @@ owner accepts the spec.
 - [ ] 3.2 A user-guide paragraph on limits.
 
 ## Phase 4 — cust_0007 (owner-reserved)
-- [ ] 4.1 OP-4: remove the budget variables from `.env.cust_0007`.
+- [ ] 4.1 OP-4: remove the budget variables and `CHAT_MAX_TOKENS` from
+      `.env.cust_0007`.
 - [ ] 4.2 Rebuild; acceptance 1–9 live; gate record.

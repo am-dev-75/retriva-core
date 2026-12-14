@@ -1,19 +1,24 @@
 # Spec 058 — Spending Limits Are Opt-In
 
 - **Status:** PROPOSED — 2026-12-14. Owner acceptance reserved;
-  implementation not authorized.
+  implementation not authorized. Revised the same day: token ceilings
+  are spending caps too. Token spend is also capped upstream, in the
+  provider plan.
 - **Amends:**
   - Spec 037 (Creditsafe budgets) and Spec 055 (paid ACP enrichment
     daily limits): a zero budget is no longer the default.
   - Spec 042 D-7: the 8000-token ceiling of the history budget.
   - The Gateway agent-loop caps: tool iterations, data queries and
     workspace runs per turn.
+  - The Core output-token ceilings: `CHAT_MAX_TOKENS`,
+    `TASK_MAX_TOKENS`, `VISUAL_MAX_TOKENS`.
 
   No companion ADR: the decision changes defaults and the meaning of an
   unset value, not the architecture.
 - **Repositories:**
   - `retriva-gateway`: agent loop, per-turn caps, history budget, stop
     handling, limit message;
+  - `retriva-core`: output-token ceilings and the truncation notice;
   - `retriva-crm-assistant`: paid-provider budgets and daily limits,
     candidates per run;
   - `retriva-local-containerized-deployment`: the documented opt-in
@@ -28,6 +33,10 @@ The owner's decision of 2026-12-14:
 > tools Retriva uses. So by default Retriva must have no limits. Anyone
 > who also wants them in Retriva sets them through the environment
 > variables of their own configuration file.
+
+And, the same day:
+
+> Tokens also have a spending cap upstream, in the subscribed plan.
 
 Today Retriva has caps of its own that exist to bound spending, and they
 stop legitimate work. In the conversation "Enrichment aziende
@@ -81,6 +90,9 @@ are set. "No limit" never enables a provider.
 | `CRM_CREDITSAFE_DAILY_LIMIT_SEARCH` | 0 = blocked | unset = no limit |
 | `CRM_CREDITSAFE_DAILY_LIMIT_REPORT` | 0 = blocked | unset = no limit |
 | `CRM_MAX_CANDIDATES_PER_RUN` | 200 | unset = no limit (OP-1) |
+| `CHAT_MAX_TOKENS` (core) | 4096 | unset = parameter omitted (R-8) |
+| `TASK_MAX_TOKENS` (core) | 4096, else the chat value | unset = parameter omitted (R-8) |
+| `VISUAL_MAX_TOKENS` (core) | 2048 | unset = parameter omitted (R-8) |
 
 **Zero (OP-2).** For a paid category, `0` keeps its meaning: the
 category is blocked. An operator can still close one category without
@@ -99,7 +111,7 @@ refused at start-up as ambiguous.
 | Graph traversal depth, nodes and edges | query safety |
 | Retries and backoff | resilience, not spend |
 | Crawl limits (`site_max_*`, SearXNG results and concurrency) | politeness to third-party sites; SearXNG is self-hosted and free |
-| `chat_max_tokens`, `task_max_tokens`, `visual_max_tokens` | the provider APIs require an output ceiling (OP-1) |
+| Context budgets (`graph_context_token_budget`, `max_chars_per_source`, `max_citations`, `retrieval_max_chunks_per_doc`) | the prompt must fit the model window, and retrieved text must stay relevant (OP-5) |
 | `intent_classifier_rate_limit_per_minute` | avoids provider 429s (OP-1) |
 | 12-message history window (Spec 042 D-7) | relevance of the context, not spend (OP-1) |
 | 25% share of the context window for history | technical: the prompt must fit |
@@ -149,6 +161,23 @@ R2-4), so "continua" resumes the work.
 readiness and the CRM health report each spending limit as `unlimited`
 or its value. The values are configuration, not secrets.
 
+**R-8 Output tokens without a ceiling.** When an output ceiling is
+unset, Core leaves `max_tokens` out of the request to the
+OpenAI-compatible endpoint. The model then answers up to its own
+maximum.
+
+- **Provider default.** Some backends or proxies apply their own
+  default when the parameter is missing; for Anthropic models behind a
+  proxy, that is often 4096. That is a ceiling outside Retriva: the env
+  example and readiness say so, and an operator who sees truncated
+  answers checks the proxy setting.
+- **Truncation notice.** A truncated answer (`finish_reason=length`)
+  keeps its notice. The notice names the variable only when it is set;
+  otherwise it says the model or the provider ended the answer.
+- **Rejected requests.** If a backend rejects a request without
+  `max_tokens`, readiness reports it. The operator then sets the
+  variable; Retriva does not invent a value.
+
 **R-7 Documentation.** The deployment env example lists every variable
 of §3.1, commented out, and states the default ("no limit; set to cap
 spending"). The user guide says in one paragraph that Retriva has no
@@ -156,10 +185,10 @@ spending caps of its own and where to set them.
 
 ## 5. Open points (proposed defaults)
 
-- **OP-1 Borderline limits.** The proposal: output token ceilings, the
-  classifier rate limit and the 12-message window stay as they are
-  (§3.2). Candidates per run becomes a spending cap (§3.1), because each
-  candidate can cost provider credits.
+- **OP-1 Borderline limits.** The proposal: the classifier rate limit
+  and the 12-message window stay as they are (§3.2). Candidates per run
+  becomes a spending cap (§3.1), because each candidate can cost
+  provider credits. Output token ceilings are spending caps (§3.1, R-8).
 - **OP-2 Zero for paid categories.** Proposed: `0` blocks the category
   (an explicit operator choice). Unset means no limit.
 - **OP-3 Runaway guard.** Proposed: no new guard beyond R-2 and R-3.
@@ -167,9 +196,16 @@ spending caps of its own and where to set them.
   iterations in which every call failed. That is not a spending cap,
   since it detects a stuck loop, but it is a new limit.
 - **OP-4 cust_0007.** `.env.cust_0007` sets the three Apollo budgets,
-  the two Creditsafe budgets and `CRM_MAX_CANDIDATES_PER_RUN`. Proposed:
-  remove them at rollout, so the owner's installation follows the new
-  default, and keep `CRM_BUDGET_COST_UNIT`.
+  the two Creditsafe budgets, `CRM_MAX_CANDIDATES_PER_RUN` and
+  `CHAT_MAX_TOKENS`. Proposed: remove them at rollout, so the owner's
+  installation follows the new default, and keep `CRM_BUDGET_COST_UNIT`.
+  If the endpoint then truncates at its own default, the rollout record
+  says so (R-8).
+- **OP-5 Context budgets.** Proposed: they stay (§3.2). They bound input
+  tokens, but their first purpose is to fit the model window and keep
+  retrieved text relevant: more text is not a better answer. The
+  alternative is to make them opt-in too; the window share would then
+  be the only bound.
 
 ## 6. Acceptance
 
@@ -194,6 +230,10 @@ spending caps of its own and where to set them.
    minimum of the two.
 8. Readiness reports every spending limit as `unlimited` or its value.
 9. The §3.2 limits keep their values (regression tests).
+11. Without `CHAT_MAX_TOKENS`, `TASK_MAX_TOKENS` and `VISUAL_MAX_TOKENS`,
+    the requests carry no `max_tokens`. With them set, the requests carry
+    the values. A truncated answer without the variable does not name
+    it.
 10. The Gateway, CRM and Core suites show no new failures.
 
 ## 7. Plan
@@ -201,6 +241,7 @@ spending caps of its own and where to set them.
 - **Phase 1 — Gateway:** R-1 to R-6 for the loop, the per-turn caps,
   the history budget, Stop, lease renewal, the limit message and
   readiness, with tests.
+- **Phase 1b — Core:** R-8, with tests.
 - **Phase 2 — CRM:** R-1 for the paid budgets, daily limits and
   candidates per run, plus the health report, with tests. The paid-call
   ledger keeps recording every call. Only the refusal changes.
