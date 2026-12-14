@@ -1149,6 +1149,48 @@ specifications:
       VISUAL_MAX_TOKENS) are spending caps too, unset meaning max_tokens
       omitted; safety and integrity limits unchanged; no companion ADR
 
+  - number: "059"
+    title: >-
+      Resuming an interrupted chat turn
+    repository: retriva-core
+    path: specs/059-resume-interrupted-turn
+    status: proposed
+    allocated: "2026-12-14"
+    notes: >-
+      allocated in the single project-wide specification sequence per
+      Constitution v1.2 §43 before first presentation as PROPOSED;
+      verified next free number after Spec 058 by registry and
+      filesystem sweep across all repositories (no other 059-* spec
+      directory); from the owner's conversation "Enrichment aziende
+      2026-CRA-IT" (2026-12-14), where "Riprova." after an interrupted
+      turn got a routing clarification; a bare continuation ("riprova",
+      "continua") after an answer that ended by limit, Stop or failure
+      resumes on that turn's stored planes; amends Spec 042 R2-1
+      (categorical metadata of the interrupted turn only), Spec 050
+      (no router call for a resume) and Spec 058 R-5 (the «continua»
+      invitation becomes true); no companion ADR
+
+  - number: "060"
+    title: >-
+      Readable organization domains and actionable write conflicts
+    repository: retriva-core
+    path: specs/060-readable-domains-write-conflicts
+    status: proposed
+    allocated: "2026-12-14"
+    notes: >-
+      allocated in the single project-wide specification sequence per
+      Constitution v1.2 §43 before first presentation as PROPOSED;
+      verified next free number after Spec 059 by registry and
+      filesystem sweep across all repositories (no other 060-* spec
+      directory); from the same conversation, where a domain proposal
+      failed with UNIQUE_VIOLATION and the assistant could not read
+      the domains table, so it wrongly concluded the domains belonged
+      to other companies (all 440 already existed on the same
+      companies); adds a read-only crm.organization_domains assistant
+      view (amends Spec 053 §5.2) and makes a write conflict name the
+      constraint and the conflicting key (amends Spec 056); no
+      companion ADR
+
 adrs:
   - number: "001"
     title: Generic session attachment processing
