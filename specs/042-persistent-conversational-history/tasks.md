@@ -111,7 +111,7 @@ Exit gate: milestone closure; production rollout is separate.  Stop.
       validation and use-time re-checks (R2-4).
 - [x] R2.6 (Phase 4) Query and workspace summaries without result data
       (R2-5).
-- [~] R2.7 (Phase 5) WebUI sends the conversation id on every turn;
+- [x] R2.7 (Phase 5) WebUI sends the conversation id on every turn;
       resume shows attachments, expired attachments and the pending
       change set (R2-6).
 - [ ] R2.8 Acceptance 80–93.
@@ -168,9 +168,8 @@ Revision 2 items:
   only.
 - R2-6/R2-7: the conversation id is the session id of attachments,
   change sets and derived files.  On resume the WebUI shows the pending
-  change set and the derived files.  It does not yet list the
-  conversation's earlier attachments or mark expired ones, so R2.7
-  stays partial.
+  change set, the derived files and (since 2026-12-14) the uploaded
+  files, with expired ones marked; see "R2.7 completion" below.
 - R2-7 (profile): `CHAT_HISTORY_DEV_SINGLE_USER` with
   `CHAT_HISTORY_DEV_PRINCIPAL` (default `local-owner`).  The gateway
   refuses to start unless `RETRIVA_DEPLOYMENT_PROFILE=development`
@@ -229,4 +228,62 @@ Rollout on cust_0007 (2026-12-13):
 - Rollback: restore the `:pre-spec042` images and remove the three
   variables.  The `chat` schema can stay, since it is inert with the
   flag off.
+
+## R2.7 completion (2026-12-14)
+
+Owner instruction: "Completa R2.7: mostra gli allegati alla ripresa".
+
+Commits:
+
+| Repository (branch) | Commit |
+|---|---|
+| retriva-core (campaigns_support) | `bb79624db57298eaafa7af7ed6a47d066845369f` |
+| retriva-webui (crm-assistant) | `48ba4c3d706a46d8690a90e49ae4b6c07ab8690d` |
+
+What changed:
+
+- Core, use-time enforcement (acceptance 90, "cannot be used by a
+  tool").  No job calls `sweep_expired`, so an attachment past its
+  lifetime stayed readable.
+  - `AttachmentService.get_usable()` and `is_expired()` now guard parse,
+    the content download and the workspace input loader.
+  - Download and parse answer 410 `ATTACHMENT_EXPIRED`.  The workspace
+    refuses an expired file as `INPUT_NOT_IN_SESSION`, before the runner
+    is called.
+  - The list and detail responses add `expired` (additive).
+- WebUI (acceptance 89 and 90).  Resuming a conversation shows:
+  - a "Files in this conversation" panel.  A live file can be reused
+    (the next turn runs in agent mode with it) or downloaded.  An
+    expired file is struck through, offers no action and asks for a new
+    upload.
+  - one transcript notice per uploaded file, at its upload time.  The
+    notice of an expired file says it can no longer be used.
+
+Tests:
+
+- Core `tests/test_session_attachment_expiry.py`: 4.  The attachment and
+  workspace suites: 195 passed.
+- WebUI `Conversations.test.tsx`: 10 (3 new).  Full suite 166 passed and
+  5 failed; the 5 predate this work.  tsc clean; eslint without errors.
+
+Rollout on cust_0007:
+
+- Rollback images were tagged `:pre-r27` (retriva-core,
+  retriva-ingestion, retriva-webui).
+- `manage.sh rebuild retriva-core retriva-ingestion retriva-worker
+  retriva-webui` exited 0.  The deployed bundle contains the panel.
+- Smoke test on a test conversation:
+  - a synthetic CSV was uploaded and listed with `expired: false`;
+  - an expired synthetic record was listed with `expired: true`;
+  - download and parse of the expired record returned 410
+    `ATTACHMENT_EXPIRED`, and download of the live file returned 200;
+  - both attachments and the conversation were deleted.
+
+Notes:
+
+- Through the gateway the 410 carries the Core code nested in the
+  generic `HTTP_ERROR` envelope.  The status is preserved; a typed
+  gateway code is left to later work.
+- Once a sweep job runs (Phase 6), swept records leave the list.  The
+  stored `attachment` refs of the transcript then remain the only trace.
 
