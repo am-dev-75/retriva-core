@@ -65,6 +65,17 @@ def _new_write_id() -> str:
     return "w_" + uuid.uuid4().hex
 
 
+class _DerivedConflict(Exception):
+    """A derived-column UPDATE hit a unique index: the row is known."""
+
+    def __init__(self, table: "catalog.WritableTable",
+                 row: Dict[str, Any], exc: Exception) -> None:
+        super().__init__(str(exc))
+        self.table = table
+        self.row = row
+        self.exc = exc
+
+
 def _map_write_error(exc: Exception) -> DataAccessError:
     import psycopg2.errors as pgerr
     first = (str(getattr(exc, "pgerror", None) or exc).strip()
@@ -386,10 +397,144 @@ class WriteService:
             where = pgsql.SQL(" AND ").join(
                 pgsql.SQL("{} = %s").format(pgsql.Identifier(k))
                 for k in table.key)
-            cur.execute(pgsql.SQL("UPDATE {}.{} SET {} WHERE {}").format(
-                pgsql.Identifier(schema), pgsql.Identifier(name),
-                assignments, where),
-                list(updates.values()) + [c["after"][k] for k in table.key])
+            import psycopg2.errors as pgerr
+            try:
+                cur.execute(pgsql.SQL("UPDATE {}.{} SET {} WHERE {}").format(
+                    pgsql.Identifier(schema), pgsql.Identifier(name),
+                    assignments, where),
+                    list(updates.values())
+                    + [c["after"][k] for k in table.key])
+            except pgerr.UniqueViolation as exc:
+                raise _DerivedConflict(table, {**c["after"], **updates},
+                                       exc) from None
+
+    def _unique_conflict(self, conn, tenant: str, exc: Exception,
+                         table: Optional["catalog.WritableTable"],
+                         row: Optional[Dict[str, Any]]) -> DataAccessError:
+        """Spec 060 R-4: an actionable UNIQUE_VIOLATION.  Names the
+        constraint and the conflicting key, says whether the row already
+        holding it belongs to the same organization (when the proposed
+        row is known), and the assistant view to read, if any."""
+        diag = getattr(exc, "diag", None)
+        constraint = getattr(diag, "constraint_name", None) or ""
+        detail = (getattr(diag, "message_detail", None) or "").strip()
+        if table is None:
+            schema = getattr(diag, "schema_name", None) or ""
+            name = getattr(diag, "table_name", None) or ""
+            table = self._tables().get(f"{schema}.{name}")
+        index = (self._index_of(conn, table, constraint)
+                 if row is not None and table is not None and constraint
+                 else None)
+        if index is not None and not detail:
+            # Postgres omits the key when the role lacks SELECT on one of
+            # its columns (tenant_id): rebuild it from the known row.
+            cols = [c for c in index[0] if c != "tenant_id" and c in row]
+            if cols:
+                detail = "Key (" + ", ".join(cols) + ")=(" + ", ".join(
+                    str(row[c]) for c in cols) + ") already exists."
+        conflict: Dict[str, Any] = {"constraint": constraint or None,
+                                    "key": detail[:300] or None}
+        owner = None
+        if index is not None and row.get("organization_id"):
+            owner = self._conflict_owner(conn, tenant, table, index, row)
+            if owner is not None:
+                conflict["existing_row"] = (
+                    "SAME_ORGANIZATION"
+                    if owner == row.get("organization_id")
+                    else "OTHER_ORGANIZATION")
+                conflict["organization_id"] = row.get("organization_id")
+        view = table.read_view if table is not None else None
+        conflict["read_view"] = view
+        parts = [f"{constraint or 'a unique index'} refused the change"]
+        if detail:
+            parts.append(detail[:300])
+        if conflict.get("existing_row") == "SAME_ORGANIZATION":
+            parts.append(
+                f"organization {row.get('organization_id')} already has "
+                "this value: nothing to add for it")
+        elif conflict.get("existing_row") == "OTHER_ORGANIZATION":
+            parts.append(
+                "another organization already holds this value (a possible "
+                "duplicate or a wrong match)")
+        if view:
+            parts.append(
+                f"read {view} to see which rows already exist, and leave "
+                "them out in the statement (WHERE NOT EXISTS (SELECT 1 "
+                f"FROM {view} …))")
+        else:
+            parts.append("the assistant cannot read the existing row")
+        return DataAccessError("UNIQUE_VIOLATION", "; ".join(parts) + ".",
+                               conflict=conflict)
+
+    @staticmethod
+    def _index_of(conn, table: "catalog.WritableTable", constraint: str):
+        """(columns, predicate) of a unique index of the table, from the
+        system catalog; None when it cannot be read."""
+        schema = table.name.split(".", 1)[0]
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT array(SELECT a.attname FROM unnest(i.indkey) k "
+                    "JOIN pg_attribute a ON a.attrelid = i.indrelid AND "
+                    "a.attnum = k), pg_get_expr(i.indpred, i.indrelid) "
+                    "FROM pg_index i JOIN pg_class c ON c.oid = "
+                    "i.indexrelid JOIN pg_namespace n ON n.oid = "
+                    "c.relnamespace WHERE n.nspname = %s AND c.relname = %s",
+                    (schema, constraint))
+                found = cur.fetchone()
+            conn.rollback()
+        except Exception as exc:  # noqa: BLE001 — best effort
+            _log.info("unique index lookup skipped: %s", type(exc).__name__)
+            try:
+                conn.rollback()
+            except Exception:  # noqa: BLE001
+                pass
+            return None
+        if not found or not found[0]:
+            return None
+        return list(found[0]), found[1]
+
+    def _conflict_owner(self, conn, tenant: str,
+                        table: "catalog.WritableTable", index,
+                        row: Dict[str, Any]) -> Optional[str]:
+        """The organization of the row already holding the conflicting
+        key, read under the writer role and the tenant policy (the
+        failed statement is rolled back).  None when it cannot be told."""
+        from psycopg2 import sql as pgsql
+        from retriva.infrastructure.postgres.tenant import (
+            set_tenant_context,
+        )
+        schema, name = table.name.split(".", 1)
+        columns, predicate = index
+        try:
+            with conn.cursor() as cur:
+                if any(col not in row for col in columns
+                       if col != "tenant_id"):
+                    return None
+                set_tenant_context(cur, tenant)
+                cur.execute("SET LOCAL ROLE " + catalog.AGENT_DATA_WRITE_ROLE)
+                where = [pgsql.SQL("{} = %s").format(pgsql.Identifier(col))
+                         for col in columns if col != "tenant_id"]
+                params = [row[col] for col in columns if col != "tenant_id"]
+                query = pgsql.SQL("SELECT organization_id FROM {}.{} WHERE "
+                                  ).format(pgsql.Identifier(schema),
+                                           pgsql.Identifier(name)) \
+                    + pgsql.SQL(" AND ").join(where)
+                if predicate:
+                    # The partial index's own predicate, from the catalog.
+                    query += pgsql.SQL(" AND (" + predicate + ")")
+                cur.execute(query + pgsql.SQL(" LIMIT 1"), params)
+                hit = cur.fetchone()
+                return str(hit[0]) if hit else None
+        except Exception as exc:  # noqa: BLE001 — best effort, never fails
+            _log.info("unique conflict owner lookup skipped: %s",
+                      type(exc).__name__)
+            return None
+        finally:
+            try:
+                conn.rollback()
+            except Exception:  # noqa: BLE001
+                pass
 
     def _run(self, checked: CheckedWrite, tenant: str, write_id: str,
              actor: str, *, keep: Optional[Callable[[Any, Execution],
@@ -417,8 +562,16 @@ class WriteService:
                 except DataAccessError:
                     conn.rollback()
                     raise
+                except _DerivedConflict as dc:
+                    conn.rollback()
+                    raise self._unique_conflict(
+                        conn, tenant, dc.exc, dc.table, dc.row) from None
                 except Exception as exc:
                     conn.rollback()
+                    import psycopg2.errors as pgerr
+                    if isinstance(exc, pgerr.UniqueViolation):
+                        raise self._unique_conflict(
+                            conn, tenant, exc, None, None) from None
                     raise _map_write_error(exc) from None
             if keep is None:
                 conn.rollback()     # a preview never persists anything

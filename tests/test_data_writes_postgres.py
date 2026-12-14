@@ -150,6 +150,56 @@ BROKEN = WritableTable(
     key=("x",), statements=frozenset({"DELETE"}),
     columns=(_col("x"),))
 
+# Spec 060: a table keyed per organization with a derived column under a
+# partial unique index, like business.organization_domains.
+LINKS_SQL = f"""
+CREATE TABLE testw.links (
+    link_id TEXT PRIMARY KEY,
+    tenant_id TEXT NOT NULL,
+    organization_id TEXT NOT NULL,
+    url TEXT NOT NULL,
+    normalized_url TEXT NOT NULL,
+    valid_to TIMESTAMPTZ,
+    source_system TEXT);
+CREATE UNIQUE INDEX uq_links_active ON testw.links (tenant_id, normalized_url)
+    WHERE valid_to IS NULL;
+ALTER TABLE testw.links ENABLE ROW LEVEL SECURITY;
+ALTER TABLE testw.links FORCE ROW LEVEL SECURITY;
+CREATE POLICY agent_data_write ON testw.links FOR ALL TO {GROUPS}
+    USING (tenant_id = current_setting('app.current_tenant', true))
+    WITH CHECK (tenant_id = current_setting('app.current_tenant', true));
+GRANT SELECT (link_id, organization_id, url, normalized_url, valid_to,
+              source_system) ON testw.links TO retriva_agent_data_write;
+GRANT INSERT (organization_id, url) ON testw.links
+    TO retriva_agent_data_write;
+GRANT SELECT (link_id, normalized_url) ON testw.links
+    TO retriva_agent_data_derive;
+GRANT UPDATE (normalized_url) ON testw.links TO retriva_agent_data_derive;
+CREATE TRIGGER links_prepare BEFORE INSERT OR UPDATE ON testw.links
+    FOR EACH ROW EXECUTE FUNCTION data_access.prepare_written_row(
+    '{{"id": "link_id", "prefix": "lnk", "pending": ["normalized_url"],
+      "on_insert": {{"source_system": "RETRIVA_CHAT"}}}}');
+CREATE TRIGGER links_capture AFTER INSERT OR UPDATE OR DELETE ON testw.links
+    FOR EACH ROW EXECUTE FUNCTION data_access.capture_row_change();
+"""
+
+
+def _norm_url(row):
+    url = str(row.get("url") or "").strip().lower()
+    url = url.split("://", 1)[-1].split("/", 1)[0]
+    return {"normalized_url": url[4:] if url.startswith("www.") else url}
+
+
+LINKS = WritableTable(
+    name="testw.links", module="testw", description="test links",
+    key=("link_id",), statements=frozenset({"INSERT"}),
+    columns=tuple(_col(c) for c in ("link_id", "organization_id", "url",
+                                    "normalized_url", "valid_to",
+                                    "source_system")),
+    insert_columns=("organization_id", "url"),
+    derived=("normalized_url",), stamped=("source_system",), volatile=(),
+    derive=_norm_url, read_view="testw.links")
+
 EXTRA_GRANTS = """
 GRANT SELECT (normalized_name, updated_by) ON testw.items
     TO retriva_agent_data_write;
@@ -175,6 +225,7 @@ def wdb(pg_platform_stack):
             with mig.cursor() as cur:
                 cur.execute(MODULE_SQL)
                 cur.execute(EXTRA_GRANTS)
+                cur.execute(LINKS_SQL)
     finally:
         mig.close()
     admin = pg_platform_stack.admin(DB)
@@ -191,6 +242,13 @@ def wdb(pg_platform_stack):
             "INSERT INTO testw.tags (tag_id, tenant_id, item_id, tag) "
             "VALUES (%s,%s,%s,%s)",
             [("tag_1", T, "item_1", "old"), ("tag_9", T2, "item_9", "x")])
+        cur.executemany(
+            "INSERT INTO testw.links (link_id, tenant_id, organization_id, "
+            "url, normalized_url, valid_to) VALUES (%s,%s,%s,%s,%s,%s)",
+            [("lnk_1", T, "org_a", "alfa.example", "alfa.example", None),
+             ("lnk_2", T, "org_b", "old.example", "old.example",
+              "2026-01-01T00:00:00Z"),
+             ("lnk_9", T2, "org_z", "zeta.example", "zeta.example", None)])
     admin.close()
     return SimpleNamespace(settings=settings, stack=pg_platform_stack,
                            summary=summary)
@@ -376,6 +434,57 @@ def test_unique_violation_is_typed_and_writes_nothing(svc):
         _preview(svc, "UPDATE testw.items SET name = 'beta srl' "
                       "WHERE item_id = 'item_3'")
     assert info.value.code == "UNIQUE_VIOLATION"
+    # Spec 060 R-4: the constraint and key are named; with no view for
+    # the table, query_data is not advised.
+    assert "uq_items_norm" in info.value.message
+    assert "beta srl" in info.value.message
+    assert "cannot read the existing row" in info.value.message
+    assert "query_data" not in info.value.message
+    assert info.value.conflict["constraint"] == "uq_items_norm"
+    assert info.value.conflict["read_view"] is None
+
+
+@pytest.fixture
+def svc_links(svc):
+    catalog.reset_writable_catalog_for_tests()
+    catalog.register_writable_tables([ITEMS, TAGS, BROKEN, LINKS])
+    yield svc
+
+
+def test_conflict_with_the_same_organization_is_said(svc_links):
+    with pytest.raises(DataAccessError) as info:
+        _preview(svc_links, "INSERT INTO testw.links (organization_id, url) "
+                 "VALUES ('org_a', 'https://www.Alfa.example/contatti')")
+    err = info.value
+    assert err.code == "UNIQUE_VIOLATION"
+    assert err.conflict["constraint"] == "uq_links_active"
+    assert err.conflict["existing_row"] == "SAME_ORGANIZATION"
+    assert "org_a already has this value" in err.message
+    assert "read testw.links" in err.message and "NOT EXISTS" in err.message
+    assert err.to_dict()["conflict"]["read_view"] == "testw.links"
+    assert _rows(svc_links.db, "SELECT count(*) FROM testw.links WHERE "
+                 "tenant_id = %s", (T,)) == [(2,)]
+
+
+def test_conflict_with_another_organization_is_said(svc_links):
+    with pytest.raises(DataAccessError) as info:
+        _preview(svc_links, "INSERT INTO testw.links (organization_id, url) "
+                 "VALUES ('org_b', 'alfa.example')")
+    assert info.value.conflict["existing_row"] == "OTHER_ORGANIZATION"
+    assert "another organization already holds" in info.value.message
+
+
+def test_a_historical_row_is_no_conflict(svc_links):
+    out = _preview(svc_links, "INSERT INTO testw.links (organization_id, "
+                   "url) VALUES ('org_b', 'old.example')")
+    assert out["rows"][0]["operation"] == "INSERT"
+
+
+def test_the_owner_lookup_stays_in_the_tenant(svc_links):
+    # zeta.example exists only in the other tenant: no conflict here.
+    out = _preview(svc_links, "INSERT INTO testw.links (organization_id, "
+                   "url) VALUES ('org_a', 'zeta.example')")
+    assert out["rows"][0]["operation"] == "INSERT"
 
 
 # -- STALE (A-4) ------------------------------------------------------------------

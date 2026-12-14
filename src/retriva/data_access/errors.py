@@ -41,7 +41,8 @@ class DataAccessError(Exception):
 
     def __init__(self, code: str, message: str, *,
                  position: Optional[int] = None,
-                 suggestions: Optional[List[str]] = None) -> None:
+                 suggestions: Optional[List[str]] = None,
+                 conflict: Optional[Dict[str, Any]] = None) -> None:
         if code not in ERROR_STATUS:
             raise ValueError(f"unknown data-access error code {code!r}")
         super().__init__(message)
@@ -49,6 +50,9 @@ class DataAccessError(Exception):
         self.message = message
         self.position = position
         self.suggestions = list(suggestions or [])
+        #: Spec 060 R-4: the categorical facts of a unique conflict
+        #: (constraint, key, owner, view to read).
+        self.conflict = dict(conflict) if conflict else None
 
     @property
     def http_status(self) -> int:
@@ -61,4 +65,6 @@ class DataAccessError(Exception):
             body["position"] = self.position
         if self.suggestions:
             body["suggestions"] = self.suggestions
+        if self.conflict:
+            body["conflict"] = self.conflict
         return body

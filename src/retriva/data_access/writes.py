@@ -67,6 +67,9 @@ class WritableTable:
     derive: Optional[DeriveHook] = field(default=None, compare=False)
     warn: Optional[WarnHook] = field(default=None, compare=False)
     version: int = 1
+    #: Spec 060 R-4: the assistant view that reads this table, if any
+    #: (for example ``crm.organization_domains``); named in a conflict.
+    read_view: Optional[str] = None
 
     def __post_init__(self) -> None:
         if not _TABLE_RE.match(self.name):
@@ -122,6 +125,10 @@ class WritableTable:
             raise ValueError(f"{self.name}: derived columns need a hook")
         if self.version < 1:
             raise ValueError(f"{self.name}: version must be >= 1")
+        if self.read_view is not None and not _TABLE_RE.match(
+                self.read_view):
+            raise ValueError(f"{self.name}: invalid read_view "
+                             f"{self.read_view!r}")
 
     @property
     def filter_columns(self) -> Tuple[str, ...]:
