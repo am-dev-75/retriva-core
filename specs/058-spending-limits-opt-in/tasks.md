@@ -38,4 +38,4 @@ owner accepts the spec.
 ## Phase 4 — cust_0007 (owner-reserved)
 - [ ] 4.1 OP-4: remove the budget variables and `CHAT_MAX_TOKENS` from
       `.env.cust_0007`.
-- [ ] 4.2 Rebuild; acceptance 1–9 live; gate record.
+- [ ] 4.2 Rebuild; acceptance 1–9 and 11 live; gate record.

@@ -230,11 +230,11 @@ spending caps of its own and where to set them.
    minimum of the two.
 8. Readiness reports every spending limit as `unlimited` or its value.
 9. The §3.2 limits keep their values (regression tests).
+10. The Gateway, CRM and Core suites show no new failures.
 11. Without `CHAT_MAX_TOKENS`, `TASK_MAX_TOKENS` and `VISUAL_MAX_TOKENS`,
     the requests carry no `max_tokens`. With them set, the requests carry
     the values. A truncated answer without the variable does not name
     it.
-10. The Gateway, CRM and Core suites show no new failures.
 
 ## 7. Plan
 
