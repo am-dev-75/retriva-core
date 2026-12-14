@@ -45,7 +45,7 @@ import re
 from typing import Any, Dict, List, Optional
 from uuid import uuid4
 
-from retriva.config import settings
+from retriva.config import max_tokens_kwargs, settings
 from retriva.logger import get_logger
 from retriva.graph.contracts import (
     Assertion,
@@ -428,7 +428,8 @@ class DefaultEntityExtractor:
                         {"role": "user", "content": text_block},
                     ],
                     temperature=settings.task_temperature,
-                    max_tokens=settings.task_max_tokens or settings.chat_max_tokens,
+                    **max_tokens_kwargs(settings.task_max_tokens
+                                        or settings.chat_max_tokens),
                     **extra_kwargs,
                 )
             except Exception as e:  # provider/transport error — retryable

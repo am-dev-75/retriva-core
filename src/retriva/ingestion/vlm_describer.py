@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Optional
 from openai import OpenAI
 from openai import APIStatusError, APIConnectionError, APITimeoutError, RateLimitError
-from retriva.config import settings
+from retriva.config import max_tokens_kwargs, settings
 from retriva.logger import get_logger
 
 logger = get_logger(__name__)
@@ -118,7 +118,7 @@ def describe_image(image_path: Path) -> str:
             response = client.chat.completions.create(
                 model=settings.visual_model,
                 messages=messages,
-                max_tokens=settings.visual_max_tokens,
+                **max_tokens_kwargs(settings.visual_max_tokens),
                 temperature=settings.visual_temperature,
             )
             description = response.choices[0].message.content.strip()

@@ -13,8 +13,27 @@
 # limitations under the License.
 
 from pathlib import Path
+from pydantic import BeforeValidator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from typing import Optional
+from typing import Annotated, Any, Optional
+
+
+def _optional_limit(value: Any) -> Any:
+    """Spec 058: an unset or empty spending limit means no limit."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    return value
+
+
+#: Spec 058 P-1: an output-token ceiling, off unless the operator sets it
+#: (the provider plan caps token spend).
+OptionalTokens = Annotated[Optional[int], BeforeValidator(_optional_limit)]
+
+
+def max_tokens_kwargs(value: Optional[int]) -> dict:
+    """Spec 058 R-8: ``max_tokens`` only when a ceiling is set; otherwise
+    the request leaves it out and the model answers up to its maximum."""
+    return {} if value is None else {"max_tokens": int(value)}
 
 VERSION = "1.5.1"
 
@@ -37,7 +56,8 @@ class Settings(BaseSettings):
     visual_base_url: str = "https://openrouter.ai/api/v1"
     visual_model: str = "qwen/qwen3-vl-32b-instruct"
     visual_openai_api_key: Optional[str] = None
-    visual_max_tokens: int = 2048
+    # Spec 058: optional; unset leaves max_tokens out of the request.
+    visual_max_tokens: OptionalTokens = None
     visual_temperature: float = 0.0
     # Resilience controls for the VLM image-description calls. Vision models
     # routed through OpenRouter (e.g. qwen/qwen3-vl-*) are frequently
@@ -57,7 +77,8 @@ class Settings(BaseSettings):
     chat_openai_api_key: str = ""
     chat_temperature: float = 0.0
     chat_top_p: float = 0.9
-    chat_max_tokens: int = 4096
+    # Spec 058: optional; unset leaves max_tokens out of the request.
+    chat_max_tokens: OptionalTokens = None
     # Reasoning effort for models that support it (e.g. OpenAI o-series,
     # DeepSeek-R1 via OpenRouter).  Values: "low", "medium", "high".
     # None/empty = not sent (model default).
@@ -97,7 +118,8 @@ class Settings(BaseSettings):
     # (extraction, ICP generation) must not inherit the chat 'xhigh' effort,
     # which causes multi-minute generations and provider gateway timeouts.
     task_reasoning_effort: str = "low"
-    task_max_tokens: int = 4096
+    # Spec 058: optional; unset falls back to CHAT_MAX_TOKENS, then to none.
+    task_max_tokens: OptionalTokens = None
     # System prompt for the task LLM.  When empty, a built-in default is
     # used that instructs the model to behave as a precise extraction /
     # classification / summarization assistant.  This is distinct from the
@@ -419,6 +441,13 @@ class Settings(BaseSettings):
 
     def model_post_init(self, __context):
         """Handle API key fallback to OPENROUTER_OPENAI_API_KEY."""
+        # Spec 058: a set output ceiling is positive.
+        for name in ("chat_max_tokens", "task_max_tokens",
+                     "visual_max_tokens"):
+            value = getattr(self, name)
+            if value is not None and value <= 0:
+                raise ValueError(f"{name.upper()} must be a positive "
+                                 "integer, or unset for no ceiling")
         # --- Intent classifier (Spec 001 Phase D): selected-provider-
         # only startup validation.  When the classifier is ENABLED,
         # invalid configuration (unknown provider/alias, missing model,

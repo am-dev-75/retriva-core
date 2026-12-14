@@ -13,7 +13,7 @@
 # limitations under the License.
 
 from openai import OpenAI, AsyncOpenAI
-from retriva.config import settings
+from retriva.config import max_tokens_kwargs, settings
 from retriva.qa.grounding import validate_grounding
 from retriva.registry import CapabilityRegistry
 from retriva.logger import get_logger
@@ -99,11 +99,20 @@ def _extract_reasoning(message: Any) -> Optional[str]:
 
 def _empty_reasoning_warning(prefix: str = "") -> str:
     """Build a user-facing warning for the empty-content + reasoning case."""
+    if settings.chat_max_tokens is not None:
+        budget = (f"CHAT_MAX_TOKENS ({settings.chat_max_tokens}) was "
+                  f"consumed entirely by the reasoning trace. Try raising "
+                  f"CHAT_MAX_TOKENS, lowering")
+    else:
+        # Spec 058 R-8: no Retriva ceiling; the model's or the provider's
+        # own output limit ended the answer.
+        budget = ("the output limit of the model or of the provider "
+                  "endpoint was consumed entirely by the reasoning trace. "
+                  "Try checking the provider's default output limit, "
+                  "lowering")
     hint = (
         f"The chat model '{settings.chat_model}' returned no visible content "
-        f"(only chain-of-thought reasoning). This typically means "
-        f"CHAT_MAX_TOKENS ({settings.chat_max_tokens}) was consumed entirely "
-        f"by the reasoning trace. Try raising CHAT_MAX_TOKENS, lowering "
+        f"(only chain-of-thought reasoning). This typically means {budget} "
         f"CHAT_REASONING_EFFORT, or switching to a non-reasoning model."
     )
     if prefix:
@@ -226,7 +235,7 @@ def ask_question(question: str, retriever_top_k: int = 20, metadata_filters: Opt
         messages=conversation_messages(system_prompt, question, prior_turns),
         temperature=settings.chat_temperature,
         top_p=settings.chat_top_p,
-        max_tokens=settings.chat_max_tokens,
+        **max_tokens_kwargs(settings.chat_max_tokens),
         **_chat_extra_kwargs(),
     )
     
@@ -290,7 +299,7 @@ def ask_question_streaming(question: str, retriever_top_k: int = 20, metadata_fi
         messages=[{"role": "system", "content": system_prompt}, {"role": "user", "content": question}],
         temperature=settings.chat_temperature,
         top_p=settings.chat_top_p,
-        max_tokens=settings.chat_max_tokens,
+        **max_tokens_kwargs(settings.chat_max_tokens),
         stream=True,
         **_chat_extra_kwargs(),
     )
@@ -340,7 +349,7 @@ def ask_question_without_retrieval(question: str) -> str:
         model=settings.chat_model,
         messages=[{"role": "user", "content": question}],
         temperature=settings.chat_temperature,
-        max_tokens=settings.chat_max_tokens,
+        **max_tokens_kwargs(settings.chat_max_tokens),
         **_chat_extra_kwargs(),
     )
 
@@ -367,7 +376,7 @@ def chat_completion_with_tools(
         "messages": messages,
         "temperature": settings.chat_temperature,
         "top_p": settings.chat_top_p,
-        "max_tokens": settings.chat_max_tokens,
+        **max_tokens_kwargs(settings.chat_max_tokens),
         **_agent_extra_kwargs(),
     }
     if tools:
@@ -430,7 +439,8 @@ def ask_task_question(question: str, system_prompt: str = "") -> str:
             {"role": "user", "content": question},
         ],
         temperature=settings.task_temperature,
-        max_tokens=settings.task_max_tokens,
+        **max_tokens_kwargs(settings.task_max_tokens
+                            or settings.chat_max_tokens),
         **extra_kwargs,
     )
     if not response.choices:
@@ -472,7 +482,7 @@ def ask_question_streaming_without_retrieval(question: str):
         model=settings.chat_model,
         messages=[{"role": "user", "content": question}],
         temperature=settings.chat_temperature,
-        max_tokens=settings.chat_max_tokens,
+        **max_tokens_kwargs(settings.chat_max_tokens),
         stream=True,
         **_chat_extra_kwargs(),
     )
@@ -547,7 +557,7 @@ async def ask_question_streaming_async(question: str, retriever_top_k: int = 20,
         messages=[{"role": "system", "content": system_prompt}, {"role": "user", "content": question}],
         temperature=settings.chat_temperature,
         top_p=settings.chat_top_p,
-        max_tokens=settings.chat_max_tokens,
+        **max_tokens_kwargs(settings.chat_max_tokens),
         stream=True,
         **_chat_extra_kwargs(),
     )
@@ -594,7 +604,7 @@ async def ask_question_streaming_without_retrieval_async(question: str):
         model=settings.chat_model,
         messages=[{"role": "user", "content": question}],
         temperature=settings.chat_temperature,
-        max_tokens=settings.chat_max_tokens,
+        **max_tokens_kwargs(settings.chat_max_tokens),
         stream=True,
         **_chat_extra_kwargs(),
     )
