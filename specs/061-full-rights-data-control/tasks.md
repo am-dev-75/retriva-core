@@ -75,4 +75,44 @@ Deviations:
 - Acceptance items 9 and 10 are live checks; they are left for Phase 5.
 
 ## Phase 5 — cust_0007 (owner-reserved)
-- [ ] 5.1 Migration, rebuild, acceptance item 10 live; gate record.
+- [x] 5.1 Migration, rebuild, acceptance item 10 live; gate record.
+
+## Gate record — Phase 5, cust_0007 (2026-12-14, at the owner's request)
+
+- Rollback tags: `retriva-core:pre-spec061`, `retriva-ingestion:pre-spec061`,
+  `retriva-gateway:pre-spec061`, `retriva-webui:pre-spec061`,
+  `retriva-core-base:pre-spec061`.
+- Rebuilt: `ENV_FILE=.env.cust_0007 scripts/manage.sh rebuild retriva-core
+  retriva-ingestion retriva-worker retriva-gateway retriva-webui`.
+- `scripts/manage.sh db-migrate`: CRM revision 22 (V022
+  `full_read_views`) applied. `db-verify` ok, including the three V022
+  checks:
+  - 28 views on 28 tables;
+  - one SELECT-only policy per table;
+  - the views are readable by the agent group, the tables are not.
+  Core, ingestion and worker restarted.
+- Catalog: 41 views declared, 41 valid. The owner's
+  `/api/v2/data/capabilities` returns read_all, write and change_sets
+  as true. `CHANGE_SETS_DEFAULT_PERMISSIONS` is `*`, which covers
+  `data:READ_ALL`, so the environment file was not changed.
+- Acceptance item 10, in the test conversation
+  `conv_acd9e2e0db19444b92f5c887a34620ac`, with the copy of the
+  Enrichment file. The request was to compare city and region with the
+  CRM and fill them only where empty. The served route was:
+  `plane_source=attachment`, planes DATA, admission FULL, no router
+  call. The assistant:
+  - read city and region of the CRM's organizations (aggregates: none
+    has a city or a region; no address rows);
+  - counted the file's rows that carry them (209 of 440);
+  - prepared one generic write that fills only empty values
+    (6 rows, class ROUTINE, no target confirmation, not committed).
+- Observations:
+  - The assistant prepared a 6-row first proposal and asked before
+    preparing the other 203 rows. R-7 asks for set-based proposals up
+    to the row cap, so the guidance may need to be firmer.
+  - This phrasing was not vetoed, so the R-5 raise was not exercised
+    live. It is covered by the Gateway tests.
+- User guide: not published on cust_0007. `product_guide plan` reports
+  `create`, because the system guide was never applied to this tenant
+  and there is no evidence file. Creating it is a separate decision.
+
