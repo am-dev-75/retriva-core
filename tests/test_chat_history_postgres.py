@@ -209,6 +209,80 @@ def test_failed_pending_and_expired_turns_stay_out_of_history(store, clock):
     assert [t.content for t in ctx.turns] == ["uno", "risposta uno"]
 
 
+# -- Spec 059: the interruption record -------------------------------------
+
+_CTX = {"planes": ["DATA"], "families": [], "admission": "PROPOSE"}
+
+
+def test_a_cancelled_turn_keeps_its_context_and_is_the_interruption(store):
+    conv = store.create_conversation(T, ALICE)["conversation_id"]
+    _turn(store, conv, "uno", answer="risposta uno")
+    u2, a2 = _turn(store, conv, "procedi con l'opzione 2", answer=None)
+    ctx = dict(_CTX, interrupted={"reason": "CANCELLED",
+                                  "request_message_id": u2["message_id"]})
+    assert store.fail_assistant(T, ALICE, conv, a2["message_id"],
+                                "CHAT_CANCELLED", cancelled=True,
+                                turn_context=ctx)
+    u3, _ = store.append_user_message(T, ALICE, conv, "continua")
+    hist = store.history_context(T, ALICE, conv,
+                                 before_sequence=u3["sequence_number"])
+    # The cancelled exchange stays out of the replayed turns ...
+    assert [t.content for t in hist.turns] == ["uno", "risposta uno"]
+    # ... and is reported as the interruption, with its request.
+    it = hist.interrupted
+    assert it["status"] == "cancelled"
+    assert it["error_code"] == "CHAT_CANCELLED"
+    assert it["turn_context"]["planes"] == ["DATA"]
+    assert it["request"]["content"] == "procedi con l'opzione 2"
+    assert hist.as_dict()["interrupted"]["assistant_message_id"] == \
+        a2["message_id"]
+
+
+def test_a_failed_turn_without_context_is_still_an_interruption(store):
+    conv = store.create_conversation(T, ALICE)["conversation_id"]
+    u1, a1 = _turn(store, conv, "uno", answer=None)
+    store.fail_assistant(T, ALICE, conv, a1["message_id"],
+                         "CHAT_PROVIDER_FAILED")
+    u2, _ = store.append_user_message(T, ALICE, conv, "riprova")
+    it = store.history_context(T, ALICE, conv,
+                               before_sequence=u2["sequence_number"]
+                               ).interrupted
+    assert it["status"] == "failed" and it["turn_context"] == {}
+    assert it["request"]["message_id"] == u1["message_id"]
+
+
+def test_a_limit_answer_is_an_interruption_and_a_chain_names_the_request(
+        store):
+    conv = store.create_conversation(T, ALICE)["conversation_id"]
+    u1, a1 = _turn(store, conv, "arricchisci i domini", answer=None)
+    rec = {"reason": "ITERATION_LIMIT", "request_message_id": u1["message_id"]}
+    store.finalize_assistant(T, ALICE, conv, a1["message_id"],
+                             "limite raggiunto",
+                             turn_context=dict(_CTX, interrupted=rec))
+    # A resume that is itself cancelled keeps naming the first request.
+    u2, a2 = _turn(store, conv, "continua", answer=None)
+    store.fail_assistant(T, ALICE, conv, a2["message_id"], "CHAT_CANCELLED",
+                         cancelled=True,
+                         turn_context=dict(_CTX, interrupted=dict(
+                             rec, reason="CANCELLED")))
+    u3, _ = store.append_user_message(T, ALICE, conv, "continua")
+    it = store.history_context(T, ALICE, conv,
+                               before_sequence=u3["sequence_number"]
+                               ).interrupted
+    assert it["turn_context"]["interrupted"]["reason"] == "CANCELLED"
+    assert it["request"]["content"] == "arricchisci i domini"
+    assert it["latest_user_message_id"] == u2["message_id"]
+
+
+def test_a_complete_answer_is_no_interruption(store):
+    conv = store.create_conversation(T, ALICE)["conversation_id"]
+    _turn(store, conv, "uno", answer="risposta uno")
+    u2, _ = store.append_user_message(T, ALICE, conv, "riprova")
+    assert store.history_context(
+        T, ALICE, conv, before_sequence=u2["sequence_number"]
+    ).interrupted is None
+
+
 def test_window_keeps_recent_exchanges_and_records_drops(store):
     conv = store.create_conversation(T, ALICE)["conversation_id"]
     for i in range(8):

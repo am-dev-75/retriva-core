@@ -451,21 +451,29 @@ class PostgresChatStore:
 
     def fail_assistant(self, tenant_id: str, owner: str,
                        conversation_id: str, assistant_message_id: str,
-                       error_code: str, *, cancelled: bool = False
+                       error_code: str, *, cancelled: bool = False,
+                       turn_context: Optional[Dict[str, Any]] = None
                        ) -> bool:
         """Step 6: a failed or cancelled completion; partial content is
-        never kept."""
+        never kept.  Spec 059 R-1: an optional categorical turn context
+        (planes, families, admission, the interruption) is kept."""
         d.check_error_code(error_code)
+        context = (d.check_bounded(turn_context, d.MAX_TURN_CONTEXT_BYTES,
+                                   "turn_context")
+                   if turn_context else None)
         with self._tx(tenant_id) as cur:
             self._owned(cur, owner, conversation_id,
                         allow=("active", "archived", "expired", "deleted"))
             cur.execute(
                 "UPDATE chat.messages SET status = %s, error_code = %s, "
                 "content = NULL, completed_at = now(), "
-                "lease_expires_at = NULL WHERE message_id = %s "
+                "lease_expires_at = NULL, "
+                "turn_context = COALESCE(%s, turn_context) "
+                "WHERE message_id = %s "
                 "AND conversation_id = %s AND role = 'assistant' "
                 "AND status IN ('pending', 'streaming')",
                 ("cancelled" if cancelled else "failed", error_code,
+                 Json(context) if context is not None else None,
                  assistant_message_id, conversation_id))
             return cur.rowcount == 1
 
@@ -567,6 +575,8 @@ class PostgresChatStore:
                 "ORDER BY u.sequence_number DESC",
                 (conversation_id, reset_after, upper))
             exchanges = cur.fetchall()
+            interrupted = self._latest_interruption(
+                cur, conversation_id, reset_after, upper)
         keep = exchanges[:max(0, max_messages // 2)]
         dropped = exchanges[len(keep):]
         keep.reverse()
@@ -606,7 +616,56 @@ class PostgresChatStore:
             summary_version=conv["summary_version"], summary_text=None,
             refs=tuple(refs[:d.MAX_REFS_PER_TURN * 2]),
             lineage_id=d.history_lineage_id(
-                conversation_id, ids, conv["history_policy_version"]))
+                conversation_id, ids, conv["history_policy_version"]),
+            interrupted=interrupted)
+
+    @staticmethod
+    def _latest_interruption(cur, conversation_id: str, reset_after: int,
+                             upper: int) -> Optional[Dict[str, Any]]:
+        """Spec 059: the latest exchange before the current turn, if its
+        answer was interrupted.  The request is the one named by the
+        interruption record (a chain of resumes), else the exchange's
+        own user message."""
+        cur.execute(
+            "SELECT u.message_id AS u_id, u.sequence_number AS u_seq, "
+            "u.content AS u_content, a.message_id AS a_id, "
+            "a.sequence_number AS a_seq, a.status AS a_status, "
+            "a.error_code AS a_error, a.turn_context AS a_context "
+            "FROM chat.messages u JOIN chat.messages a ON "
+            "a.completion_of_message_id = u.message_id AND a.tenant_id = "
+            "u.tenant_id WHERE u.conversation_id = %s AND u.role = 'user' "
+            "AND u.sequence_number > %s AND a.sequence_number < %s "
+            "AND a.status IN ('complete', 'failed', 'cancelled') "
+            "ORDER BY a.sequence_number DESC LIMIT 1",
+            (conversation_id, reset_after, upper))
+        row = cur.fetchone()
+        if row is None:
+            return None
+        context = dict(row["a_context"] or {})
+        record = context.get("interrupted")
+        if row["a_status"] == "complete" and not record:
+            return None
+        request = {"message_id": row["u_id"],
+                   "sequence_number": row["u_seq"],
+                   "content": row["u_content"]}
+        wanted = (record or {}).get("request_message_id") \
+            if isinstance(record, dict) else None
+        if wanted and wanted != row["u_id"]:
+            cur.execute(
+                "SELECT message_id, sequence_number, content FROM "
+                "chat.messages WHERE conversation_id = %s AND message_id = "
+                "%s AND role = 'user' AND sequence_number > %s",
+                (conversation_id, wanted, reset_after))
+            found = cur.fetchone()
+            if found is not None:
+                request = {"message_id": found["message_id"],
+                           "sequence_number": found["sequence_number"],
+                           "content": found["content"]}
+        return {"assistant_message_id": row["a_id"],
+                "sequence_number": row["a_seq"],
+                "status": row["a_status"], "error_code": row["a_error"],
+                "turn_context": context, "request": request,
+                "latest_user_message_id": row["u_id"]}
 
     # -- privileged maintenance (Phase 6 jobs build on these) -------------
 

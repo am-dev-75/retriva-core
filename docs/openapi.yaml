@@ -5613,6 +5613,7 @@ paths:
               properties:
                 error_code: {type: string}
                 cancelled: {type: boolean, default: false}
+                turn_context: {type: object, description: 'Spec 059: categorical record of the interrupted turn (planes, families, admission, interrupted)'}
       responses:
         '200': {description: The failed or cancelled message}
         '404': {description: Disabled, or CHAT_CONVERSATION_NOT_FOUND}
@@ -5625,7 +5626,7 @@ paths:
       parameters:
         - {name: conversation_id, in: path, required: true, schema: {type: string}}
       responses:
-        '200': {description: Messages since the last context reset}
+        '200': {description: 'Messages since the last context reset, and interrupted: the latest exchange when its answer was interrupted (Spec 059)'}
         '404': {description: Disabled, or CHAT_CONVERSATION_NOT_FOUND}
   /api/v2/chat-store/conversations/{conversation_id}/reset-context:
     post:

@@ -260,6 +260,11 @@ class ConversationHistoryContext:
     summary_text: Optional[str]
     refs: Tuple[Dict[str, str], ...]
     lineage_id: str
+    #: Spec 059 R-1/R-4: the latest exchange, when its answer was
+    #: interrupted (failed, cancelled, or complete with an
+    #: ``interrupted`` record): status, error code, categorical turn
+    #: context and the original request it worked on.
+    interrupted: Optional[Dict[str, Any]] = None
 
     def as_dict(self) -> Dict[str, Any]:
         return {
@@ -281,6 +286,7 @@ class ConversationHistoryContext:
             "summary_text": self.summary_text,
             "refs": list(self.refs),
             "lineage_id": self.lineage_id,
+            "interrupted": self.interrupted,
         }
 
 

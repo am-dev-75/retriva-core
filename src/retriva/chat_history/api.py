@@ -199,6 +199,8 @@ class FailBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     error_code: str
     cancelled: bool = False
+    # Spec 059 R-1: the categorical record of the interrupted turn.
+    turn_context: Dict[str, Any] = Field(default_factory=dict)
 
 
 class ExportRecordBody(BaseModel):
@@ -361,7 +363,8 @@ def fail(conversation_id: str, message_id: str, body: FailBody,
     try:
         done = store.fail_assistant(tenant, owner, conversation_id,
                                     message_id, body.error_code,
-                                    cancelled=body.cancelled)
+                                    cancelled=body.cancelled,
+                                    turn_context=body.turn_context or None)
     except d.ChatError as exc:
         return _error(exc)
     return {"failed": done}
