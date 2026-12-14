@@ -1,6 +1,7 @@
 # Spec 060 — Readable Organization Domains and Actionable Write Conflicts
 
-- **Status:** PROPOSED — 2026-12-14, awaiting the owner's acceptance.
+- **Status:** ACCEPTED — 2026-12-14, by the owner, at the proposed
+  defaults of every open point. Phases 1 and 2 are authorized; Phase 3 (rollout on `cust_0007`) is owner-reserved.
 - **Amends:**
   - Spec 053 §5.2 (the assistant data views): one new view,
     `crm.organization_domains`.

@@ -1,7 +1,7 @@
 # Tasks — Resuming an Interrupted Chat Turn (Spec 059)
 
-Status: PROPOSED (2026-12-14), awaiting the owner's acceptance. No code
-before acceptance (Constitution §42).
+Status: ACCEPTED (2026-12-14) at the defaults of every open point.
+Phases 1, 2 and 3 are authorized; Phase 4 (rollout on cust_0007) is owner-reserved.
 
 ## Phase 1 — Core
 - [ ] 1.1 The chat store's fail call accepts an optional categorical

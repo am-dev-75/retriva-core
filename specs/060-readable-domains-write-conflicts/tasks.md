@@ -1,7 +1,7 @@
 # Tasks — Readable Organization Domains and Actionable Write Conflicts (Spec 060)
 
-Status: PROPOSED (2026-12-14), awaiting the owner's acceptance. No code
-before acceptance (Constitution §42).
+Status: ACCEPTED (2026-12-14) at the defaults of every open point.
+Phases 1 and 2 are authorized; Phase 3 (rollout on cust_0007) is owner-reserved.
 
 ## Phase 1 — CRM
 - [ ] 1.1 Migration (up and down): `views_crm.organization_domains`

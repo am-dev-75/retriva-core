@@ -1,6 +1,7 @@
 # Spec 059 — Resuming an Interrupted Chat Turn
 
-- **Status:** PROPOSED — 2026-12-14, awaiting the owner's acceptance.
+- **Status:** ACCEPTED — 2026-12-14, by the owner, at the proposed
+  defaults of every open point. Phases 1, 2 and 3 are authorized; Phase 4 (rollout on `cust_0007`) is owner-reserved.
 - **Amends:**
   - Spec 042 R2-1 ("routing reads only the current message"): a narrow
     exception that reads only the **categorical** metadata of the
