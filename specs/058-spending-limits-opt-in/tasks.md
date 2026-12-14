@@ -1,8 +1,8 @@
 # Tasks — Spending Limits Are Opt-In (Spec 058)
 
 Status: ACCEPTED (2026-12-14) at the defaults of OP-1 to OP-5. Phases 1,
-1b, 2 and 3 implemented (2026-12-14, gate record below); Phase 4
-owner-reserved, not started.
+1b, 2 and 3 implemented (2026-12-14, gate record below); Phase 4 done on
+cust_0007 at the owner's request (2026-12-14, record below).
 
 ## Phase 1 — Gateway
 - [x] 1.1 `AGENT_MAX_TOOL_ITERATIONS`, `DATA_QUERY_CALLS_PER_TURN` and
@@ -37,9 +37,9 @@ owner-reserved, not started.
 - [x] 3.2 A user-guide paragraph on limits.
 
 ## Phase 4 — cust_0007 (owner-reserved)
-- [ ] 4.1 OP-4: remove the budget variables and `CHAT_MAX_TOKENS` from
+- [x] 4.1 OP-4: remove the budget variables and `CHAT_MAX_TOKENS` from
       `.env.cust_0007`.
-- [ ] 4.2 Rebuild; acceptance 1–9 and 11 live; gate record.
+- [x] 4.2 Rebuild; acceptance 1–9 and 11 live; gate record.
 
 ## Gate record — Phases 1, 1b, 2, 3 (2026-12-14)
 
@@ -106,3 +106,46 @@ Phase 4 (owner-reserved): `.env.cust_0007` still sets
 `CRM_MAX_CANDIDATES_PER_RUN`, the three `CRM_APOLLO_CREDIT_BUDGET_*`,
 the two `CRM_CREDITSAFE_BUDGET_*` and `CHAT_MAX_TOKENS`; until they are
 removed, those caps stay in force there.
+
+## Phase 4 record — cust_0007 (2026-12-14)
+
+Done at the owner's request.
+
+- 4.1 `.env.cust_0007` (git-ignored; backup
+  `.env.cust_0007.bak-pre-spec058`): removed `CHAT_MAX_TOKENS`,
+  `CRM_MAX_CANDIDATES_PER_RUN`, the three `CRM_APOLLO_CREDIT_BUDGET_*`
+  and the two `CRM_CREDITSAFE_BUDGET_*` (each replaced by a comment
+  without its value).
+- 4.2 Rollback tags `retriva-core:pre-spec058`,
+  `retriva-ingestion:pre-spec058`, `retriva-gateway:pre-spec058`;
+  `manage.sh rebuild retriva-core retriva-ingestion retriva-worker
+  retriva-gateway`; all healthy.
+
+Live acceptance:
+
+- `GET /api/v2/limits` (gateway): the four caps `unlimited`.
+  `GET /api/v2/crm/limits` (ingestion and Core): the nine caps
+  `unlimited`.  Core: `chat/task/visual_max_tokens` None,
+  `max_tokens_kwargs` empty.  Creditsafe (enabled): guard limit and
+  remaining null, the stage's pre-call gate allows.
+- No iteration ceiling (R-2): an agent turn asking for 8 separate
+  per-country counts ran 9 iterations (describe_data, then 8
+  query_data; the former caps were 6 iterations and 8 queries) and
+  completed with the table.  A 12-query turn completed with 12
+  iterations; its lease held (R-4).
+- Stop (R-3): the first live run showed that Stop did not stop the
+  turn (the client left after 8 s, the turn ran on to completion).
+  Cause: `Request.is_disconnected()` never sees a disconnect behind
+  `BaseHTTPMiddleware`.  Fixed in retriva-gateway
+  `1b7517abb73201992ba50b35de27732f236d5401` (DisconnectWatchMiddleware;
+  full suite 1864 passed, 11 failed as the baseline) and the gateway
+  rebuilt.  Re-run: the client left at 15:19:05, the turn ended at
+  iteration 3 at 15:19:06, stored `cancelled` with `CHAT_CANCELLED`.
+  The WebUI's Stop aborts the request's fetch (AbortController), so it
+  produces this disconnect.
+- Not exercised live, covered by unit tests: the limit message with an
+  operator-set cap (R-5), 0 blocking a paid category, the truncation
+  hint, paid Apollo/Creditsafe calls (no paid call was made).
+
+Test conversation: `conv_a69f902f5015420aaf69c7a61944bec4` ("Spec 058
+live acceptance"), read-only queries only.
