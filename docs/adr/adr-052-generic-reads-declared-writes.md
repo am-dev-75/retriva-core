@@ -108,3 +108,43 @@ to open reads and transformations without opening writes.
 - Hostile text in data cannot cause a change on its own; at worst it
   leads to a proposal nobody commits (ADR-051).
 - Spec 050's routing can later be simplified (decision 6).
+
+## Addendum — Spec 061 (2026-12-14, owner-accepted)
+
+This addendum covers ADR-052 (reads) and ADR-053 (writes). It changes
+neither decision. It records that two safeguards depend on the
+principal's permissions and on what a change does:
+
+1. **Minimization depends on a permission.** View minimization (§29,
+   Spec 053 I-10) holds for every principal without `data:READ_ALL`.
+   For a principal holding it, migration V022 adds one full-read view
+   per `business` and `campaigns` table:
+   - under the table's own name, so a read and a write use one name;
+   - with every column except `tenant_id`;
+   - under the same security model (owner-rights `security_barrier`
+     views, a SELECT-only tenant policy, column grants, SELECT only for
+     the agent views group).
+   The region policy (§11) still bounds what reaches the provider. The
+   minimized `crm.*` views stay for every principal.
+2. **The second confirmation depends on the change.** Generic writes
+   (ADR-053) were declared destructive, so every item asked twice. Each
+   item is now classed from its prepared rows, never from the model or
+   the request:
+   - **sensitive:** it deletes, changes an identity column (legal name,
+     country, status, merge target, any identifier), or changes more
+     rows than `DATA_WRITE_SENSITIVE_ROWS` (default 50). A sensitive
+     item keeps the target confirmation;
+   - **routine:** any other change, committed with the panel's single
+     confirmation.
+   The digest binds the rows. A routine item is re-classed before
+   commit and is not kept if it became sensitive.
+3. **Routing does not lower a full-rights principal.** For a principal
+   holding `data:READ_ALL` and `data:WRITE`, a negated, hypothetical or
+   write-suspected DATA turn is served at `PROPOSE` (Spec 050
+   amended). Every change is still a proposal that a person commits
+   (ADR-051).
+
+Unchanged: the declared writable tables and their grants (plus
+identifiers, Spec 061 R-4), the row caps, the refusal of `ON
+CONFLICT`, DDL and grants, and every principal without both
+permissions.

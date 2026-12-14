@@ -107,3 +107,12 @@ So the objection holds for a part of the schema, not for all of it.
 - When multi-user roles arrive, `data:WRITE` is a permission to grant
   sparingly; the default role before then holds it only where the
   operator enables the setting.
+
+## Addendum — Spec 061 (2026-12-14, owner-accepted)
+
+A generic write item asks for the second, explicit confirmation only
+when it is sensitive: it deletes, changes an identity column or an
+identifier, or changes more than `DATA_WRITE_SENSITIVE_ROWS` rows.
+`business.organization_identifiers` becomes writable (INSERT and
+closing; no DELETE). The full addendum, which covers this ADR and
+ADR-052, is at the end of ADR-052.
