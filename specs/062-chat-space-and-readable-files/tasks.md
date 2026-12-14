@@ -1,7 +1,7 @@
 # Spec 062 — Tasks
 
-Status: PROPOSED. No task starts before the spec is ACCEPTED
-(Constitution §42).
+Status: ACCEPTED 2026-12-14 (defaults of every open point); Phases 1–4
+authorized, Phase 5 owner-reserved.
 
 ## Phase 1 — Core
 - [ ] 1.1 Derived-file role (`USER` | `WORKING`) in the metadata written by

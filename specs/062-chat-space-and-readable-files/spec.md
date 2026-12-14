@@ -1,6 +1,8 @@
 # Spec 062 — Chat Space and Readable Files
 
-- **Status:** PROPOSED — 2026-12-14.
+- **Status:** ACCEPTED — 2026-12-14, by the owner, at the proposed
+  defaults of every open point. Phases 1 to 4 are authorized; Phase 5
+  (rollout on `cust_0007`) is owner-reserved.
 - **Amends:**
   - Spec 053 §7.5 (derived files): a derived file is either a **user
     file** or a **working file**; only user files are listed by default,
