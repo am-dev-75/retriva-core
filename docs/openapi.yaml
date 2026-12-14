@@ -5423,6 +5423,242 @@ paths:
         '413': {description: INPUT_TOO_LARGE}
         '503': {description: UNAVAILABLE (runner unreachable or the run not recordable)}
 
+  # Spec 042: persistent conversations.  Internal, called by the gateway;
+  # every route answers 404 unless CHAT_HISTORY_ENABLED.  The owner comes
+  # from X-Retriva-User (401 CHAT_AUTH_REQUIRED without it).  Errors use
+  # UPPER_SNAKE codes (CHAT_STATE_CONFLICT 409, CHAT_CONVERSATION_INVALID
+  # 410, CHAT_MESSAGE_TOO_LARGE 413, CHAT_VALIDATION_ERROR 422,
+  # CHAT_STORE_UNAVAILABLE 503).
+  /api/v2/chat-store/retention-policy:
+    get:
+      tags: [chat-store]
+      summary: Default, minimum and maximum retention days
+      operationId: chat_store_retention_policy
+      responses:
+        '200': {description: 'default_days, min_days, max_days'}
+  /api/v2/chat-store/conversations:
+    post:
+      tags: [chat-store]
+      summary: Create a conversation
+      operationId: chat_store_create_conversation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                title: {type: string, maxLength: 200}
+                default_kb_context: {type: object}
+      responses:
+        '201': {description: The conversation}
+    get:
+      tags: [chat-store]
+      summary: The owner's conversations, newest first
+      operationId: chat_store_list_conversations
+      parameters:
+        - {name: state, in: query, required: false, schema: {type: string, enum: [active, archived, expired], default: active}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+        - {name: cursor, in: query, required: false, schema: {type: string, maxLength: 512}}
+      responses:
+        '200': {description: 'items and next_cursor'}
+  /api/v2/chat-store/conversations/{conversation_id}:
+    get:
+      tags: [chat-store]
+      summary: One conversation
+      operationId: chat_store_get_conversation
+      parameters:
+        - {name: conversation_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: The conversation}
+        '404': {description: Disabled, or CHAT_CONVERSATION_NOT_FOUND}
+    patch:
+      tags: [chat-store]
+      summary: Rename, archive or restore a conversation
+      operationId: chat_store_patch_conversation
+      parameters:
+        - {name: conversation_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                title: {type: string, maxLength: 200}
+                title_set: {type: boolean}
+                lifecycle_state: {type: string}
+                expected_row_version: {type: integer, minimum: 1}
+      responses:
+        '200': {description: The conversation}
+        '404': {description: Disabled, or CHAT_CONVERSATION_NOT_FOUND}
+        '409': {description: CHAT_STATE_CONFLICT}
+    delete:
+      tags: [chat-store]
+      summary: Delete a conversation (asynchronous purge)
+      operationId: chat_store_delete_conversation
+      parameters:
+        - {name: conversation_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '202': {description: Deletion accepted}
+        '404': {description: Disabled, or CHAT_CONVERSATION_NOT_FOUND}
+  /api/v2/chat-store/conversations/{conversation_id}/messages:
+    get:
+      tags: [chat-store]
+      summary: Messages after a sequence number
+      operationId: chat_store_list_messages
+      parameters:
+        - {name: conversation_id, in: path, required: true, schema: {type: string}}
+        - {name: after_sequence, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        '200': {description: Messages}
+        '404': {description: Disabled, or CHAT_CONVERSATION_NOT_FOUND}
+  /api/v2/chat-store/conversations/{conversation_id}/user-messages:
+    post:
+      tags: [chat-store]
+      summary: Append a user message (idempotent by key); stores a snapshot of the KB selection, never writes to a KB
+      operationId: chat_store_append_user_message
+      parameters:
+        - {name: conversation_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [content]
+              properties:
+                content: {type: string, minLength: 1}
+                idempotency_key: {type: string}
+                kb_ids: {type: array, maxItems: 50, items: {type: string}}
+                metadata_filters: {type: array, maxItems: 50, items: {type: object}}
+                metadata_filter_mode: {type: string}
+                correlation_id: {type: string, maxLength: 128}
+      responses:
+        '200': {description: Replayed (same idempotency key)}
+        '201': {description: Appended}
+        '404': {description: Disabled, or CHAT_CONVERSATION_NOT_FOUND}
+        '409': {description: CHAT_IDEMPOTENCY_CONFLICT}
+        '413': {description: CHAT_MESSAGE_TOO_LARGE}
+  /api/v2/chat-store/conversations/{conversation_id}/completions:
+    post:
+      tags: [chat-store]
+      summary: Open (or re-lease) the pending assistant completion for a user message
+      operationId: chat_store_open_completion
+      parameters:
+        - {name: conversation_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [user_message_id]
+              properties:
+                user_message_id: {type: string, pattern: '^msg_[0-9a-f]{32}$'}
+      responses:
+        '200': {description: 'The completion and outcome (created, resumed, completed)'}
+        '404': {description: Disabled, or CHAT_CONVERSATION_NOT_FOUND}
+        '409': {description: CHAT_STATE_CONFLICT}
+  /api/v2/chat-store/conversations/{conversation_id}/completions/{message_id}/finalize:
+    post:
+      tags: [chat-store]
+      summary: Store the final assistant answer with its tool summaries and refs
+      operationId: chat_store_finalize_completion
+      parameters:
+        - {name: conversation_id, in: path, required: true, schema: {type: string}}
+        - {name: message_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [content]
+              properties:
+                content: {type: string, minLength: 1}
+                tool_summaries: {type: array, maxItems: 40, items: {type: object}}
+                turn_context: {type: object}
+                refs: {type: array, maxItems: 160, items: {type: object}}
+                model_provider: {type: string, maxLength: 64}
+                model_id: {type: string, maxLength: 128}
+                prompt_version: {type: string, maxLength: 64}
+                token_count: {type: integer, minimum: 0}
+      responses:
+        '200': {description: The final message}
+        '404': {description: Disabled, or CHAT_CONVERSATION_NOT_FOUND}
+        '409': {description: CHAT_STATE_CONFLICT}
+  /api/v2/chat-store/conversations/{conversation_id}/completions/{message_id}/fail:
+    post:
+      tags: [chat-store]
+      summary: Mark a pending completion failed or cancelled
+      operationId: chat_store_fail_completion
+      parameters:
+        - {name: conversation_id, in: path, required: true, schema: {type: string}}
+        - {name: message_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [error_code]
+              properties:
+                error_code: {type: string}
+                cancelled: {type: boolean, default: false}
+      responses:
+        '200': {description: The failed or cancelled message}
+        '404': {description: Disabled, or CHAT_CONVERSATION_NOT_FOUND}
+        '409': {description: CHAT_STATE_CONFLICT}
+  /api/v2/chat-store/conversations/{conversation_id}/history-context:
+    get:
+      tags: [chat-store]
+      summary: The prior messages the gateway may replay as model context
+      operationId: chat_store_history_context
+      parameters:
+        - {name: conversation_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Messages since the last context reset}
+        '404': {description: Disabled, or CHAT_CONVERSATION_NOT_FOUND}
+  /api/v2/chat-store/conversations/{conversation_id}/reset-context:
+    post:
+      tags: [chat-store]
+      summary: Start a new model context; the transcript is kept
+      operationId: chat_store_reset_context
+      parameters:
+        - {name: conversation_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: The conversation}
+        '404': {description: Disabled, or CHAT_CONVERSATION_NOT_FOUND}
+  /api/v2/chat-store/conversations/{conversation_id}/export-record:
+    post:
+      tags: [chat-store]
+      summary: Record that the owner exported the transcript
+      operationId: chat_store_export_record
+      parameters:
+        - {name: conversation_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [format, message_count]
+              properties:
+                format: {type: string, pattern: '^(json|markdown)$'}
+                message_count: {type: integer, minimum: 0}
+      responses:
+        '200': {description: Recorded}
+        '404': {description: Disabled, or CHAT_CONVERSATION_NOT_FOUND}
+
 components:
   schemas:
     # --- Ingestion Schemas ---

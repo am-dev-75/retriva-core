@@ -275,7 +275,11 @@ READ_ONLY_POSTS = {("POST", "/api/v2/documents/filter"),
 #: Mutating routes whose body carries user_metadata but that never write a
 #: KB: artifact generation renders a file (``rendering/``) and stores no
 #: chunk, so its metadata never reaches a KB (verified 2026-12-02).
-NOT_KB_WRITES = {("POST", "/api/v2/artifacts")}
+# Spec 042: appending a chat message stores a snapshot of the person's
+# KB selection (kb_ids); it never writes to a KB.
+NOT_KB_WRITES = {("POST", "/api/v2/artifacts"),
+                 ("POST", "/api/v2/chat-store/conversations/"
+                          "{conversation_id}/user-messages")}
 _KB_FIELDS = {"kb_id", "kb_ids", "user_metadata", "user_metadata_filter"}
 
 
