@@ -1313,6 +1313,9 @@ specifications:
     status: accepted
     allocated: "2026-12-15"
     notes: >-
+      addendum owner-accepted 2026-12-16: the default admission also
+      admits STAGING tools; import_campaign_company_history reclassified
+      as STAGING.
       owner-accepted 2026-12-15 at the proposed defaults of every open
       point; implementation authorized for phase A and every family of
       phase B, each rolled out on cust_0007 when its tests pass.
@@ -2152,6 +2155,8 @@ adrs:
     status: accepted
     allocated: "2026-12-15"
     notes: >-
+      addendum owner-accepted 2026-12-16: Decision 2 amended, the
+      default admission also admits STAGING tools.
       owner-accepted 2026-12-15 at the proposed defaults of every open
       point; implementation authorized for phase A and every family of
       phase B, each rolled out on cust_0007 when its tests pass.
