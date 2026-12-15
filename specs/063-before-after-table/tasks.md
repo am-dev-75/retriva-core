@@ -54,4 +54,32 @@ Deviations:
   writable table today is a company table.
 
 ## Phase 4 — cust_0007 (owner-reserved)
-- [ ] 4.1 Rebuild; acceptance item 8 live; gate record.
+- [x] 4.1 Rebuild; acceptance item 8 live; gate record.
+
+## Gate record — Phase 4, cust_0007 (2026-12-15, at the owner's request)
+
+- Rollback tags: `retriva-core:pre-spec063`, `retriva-ingestion:pre-spec063`,
+  `retriva-gateway:pre-spec063`, `retriva-webui:pre-spec063`,
+  `retriva-core-base:pre-spec063`.
+- Rebuilt core, ingestion, worker, gateway and webui (no migration);
+  every service is healthy, and the WebUI bundle carries the table.
+- Live check with headless Chrome on the owner's "Enrichment"
+  conversation (counts only). Its two pending items (INSERTs of
+  `business.organization_addresses`, 10 and 40 rows) render as two
+  tables:
+  - one line per row, 12 before/after column pairs;
+  - the CSV button is present;
+  - the SQL is collapsed.
+- Acceptance item 8 is partly met. Both items were prepared before the
+  rollout, so they carry no `label` and every line is named by its key
+  (`organization_address_id …`). Items prepared from now on carry the
+  organization's name.
+- Observation: for an INSERT-only item the *before* columns are all
+  empty. The stamped and derived columns (`source_system`,
+  `created_by`, `normalized_address_hash`, ids, `valid_from`) fill the
+  table without helping the person. A follow-up addendum is to be
+  proposed to the owner.
+- The owner's 6-row trial block is in the test conversation
+  `conv_acd9e2e0db19444b92f5c887a34620ac`, not in "Enrichment": pending
+  changes belong to the conversation that proposed them.
+
