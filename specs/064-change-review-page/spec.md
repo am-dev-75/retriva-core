@@ -1,6 +1,8 @@
 # Spec 064 — Review Page for Proposed Changes
 
-- **Status:** PROPOSED — 2026-12-15.
+- **Status:** ACCEPTED — 2026-12-15, by the owner, at the proposed
+  defaults of every open point. Phases 1 to 3 are authorized; Phase 4
+  (rollout on `cust_0007`) is owner-reserved.
 - **Amends:**
   - Spec 063 R-2: the pending-changes panel becomes a summary that opens
     the review page; the full table moves to the page.
