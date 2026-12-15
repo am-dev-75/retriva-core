@@ -1263,6 +1263,24 @@ specifications:
       of the situation before and after; would amend Spec 056 §8 (the
       preview of a data.write_sql item); no ADR change expected.
 
+  - number: "064"
+    title: >-
+      Review page for proposed changes
+    repository: retriva-core
+    path: specs/064-change-review-page
+    status: proposed
+    allocated: "2026-12-15"
+    notes: >-
+      allocated in the single project-wide specification sequence per
+      Constitution v1.2 §43 before first presentation as PROPOSED;
+      verified next free number after Spec 063 by registry and
+      filesystem sweep across all repositories (no other 064-* spec
+      directory); from the owner's clarification that the
+      before-and-after view should be a web page of its own, like the
+      import batch review page, with a better design than that page;
+      would amend Spec 063 R-2 (the panel becomes a summary) and
+      Spec 052 §8; no ADR change expected.
+
 adrs:
   - number: "001"
     title: Generic session attachment processing
