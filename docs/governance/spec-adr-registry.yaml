@@ -1284,6 +1284,24 @@ specifications:
       would amend Spec 063 R-2 (the panel becomes a summary) and
       Spec 052 §8; no ADR change expected.
 
+  - number: "065"
+    title: >-
+      Reliable references in chat answers
+    repository: retriva-core
+    path: specs/065-reliable-chat-references
+    status: proposed
+    allocated: "2026-12-15"
+    notes: >-
+      allocated in the single project-wide specification sequence per
+      Constitution v1.2 §43 before first presentation as PROPOSED;
+      verified next free number after Spec 064 by registry and
+      filesystem sweep across all repositories (no other 065-* spec
+      directory); from the owner's report that a created file's link in
+      the chat did not open (attachment:<id>) and that the assistant
+      claimed discarded proposals were still pending; would amend
+      Spec 042 §12 (the conversation notice) and Spec 062 (file panels
+      show expiry); no ADR change expected.
+
 adrs:
   - number: "001"
     title: Generic session attachment processing
