@@ -57,4 +57,30 @@ Findings and deviations:
   recreated. It applies to files created from then on.
 
 ## Phase 4 — cust_0007 (owner-reserved)
-- [ ] 4.1 Rebuild gateway and webui; live check of item 8.
+- [x] 4.1 Rebuild gateway and webui; live check of item 8.
+
+## Gate record — Phase 4, cust_0007 (2026-12-15)
+
+The owner authorized this rollout and, from now on, rollouts after code
+changes without asking.
+
+- Rollback tags: `retriva-gateway:pre-spec065`, `retriva-webui:pre-spec065`.
+- Rebuilt gateway and webui (no migration). The gateway is healthy, the
+  bundle carries the file chip, and the gateway carries the
+  pending-changes line.
+- Live check in the test conversation
+  `conv_acd9e2e0db19444b92f5c887a34620ac` (aggregates only).
+  - **Pending changes:** asked about 10- and 40-row proposals that are
+    not there, Retriva answered from the trusted line: "6 blocks
+    pending, 215 rows in total", with the `/changes/{id}` link. That is
+    exactly the open set (6 + 4×50 + 9) after the 3-row trial block was
+    removed. It said the others are not pending and offered to prepare
+    them again.
+  - **File link:** Retriva saved a count-per-country CSV and linked it
+    as `[conteggi_paese.csv](attachment:<id>)`. The id is a DERIVED
+    file of the same session, and its expiry is 2027-01-14, which
+    confirms the 30-day lifetime.
+  - **In headless Chrome:** the answer shows one file chip, with the
+    expiry in its tooltip and no "missing" text. A click opens the
+    preview dialog with 36 rows and a Download button.
+
