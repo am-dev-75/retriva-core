@@ -1,6 +1,8 @@
 # Spec 065 — Reliable References in Chat Answers
 
-- **Status:** PROPOSED — 2026-12-15.
+- **Status:** ACCEPTED — 2026-12-15, by the owner, at the proposed
+  defaults of every open point. Phases 1 to 3 are authorized; Phase 4
+  (rollout on `cust_0007`) is owner-reserved.
 - **Amends:**
   - Spec 042 §12: the conversation notice. Pending changes are stated
     from a checked note, never from earlier turns.

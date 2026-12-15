@@ -1,6 +1,7 @@
 # Spec 065 — Tasks
 
-Status: PROPOSED 2026-12-15.
+Status: ACCEPTED 2026-12-15 (defaults of every open point); Phases 1–3
+authorized, Phase 4 owner-reserved.
 
 ## Phase 1 — Gateway
 - [ ] 1.1 Pending-changes note at the start of each turn (R-2);
