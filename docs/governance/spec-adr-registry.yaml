@@ -1305,6 +1305,27 @@ specifications:
       Spec 042 §12 (the conversation notice) and Spec 062 (file panels
       show expiry); no ADR change expected.
 
+  - number: "066"
+    title: >-
+      The model decides intent; safety is structural
+    repository: retriva-gateway
+    path: specs/066-model-decided-intent
+    status: proposed
+    allocated: "2026-12-15"
+    notes: >-
+      allocated in the single project-wide specification sequence per
+      Constitution v1.2 §43 before first presentation as PROPOSED;
+      verified next free number after Spec 065 by registry and
+      filesystem sweep across all repositories (no 066-* spec
+      directory); owner acceptance reserved and implementation NOT
+      AUTHORIZED; from the owner's report that a chat message got the
+      fixed reply "more than one action" three times and that word
+      matching cannot cover every case; phase A replaces every fixed
+      chat clarification with an agent-loop turn at the default
+      admission, phase B moves the 34 direct-write tools to change-set
+      operations and then removes the deterministic engine; companion
+      ADR-054.
+
 adrs:
   - number: "001"
     title: Generic session attachment processing
@@ -2119,3 +2140,20 @@ adrs:
       database grants to declared writable tables and columns,
       previewed and committed by a person, off by default; companion
       Spec 056
+
+  - number: "054"
+    title: >-
+      The model decides intent; safety is structural
+    repository: retriva-gateway
+    path: docs/adr/adr-054-model-decided-intent-structural-safety.md
+    status: proposed
+    allocated: "2026-12-15"
+    notes: >-
+      allocated in the single project-wide ADR sequence per Constitution
+      v1.2 §43 before first presentation as PROPOSED; verified next free
+      number after ADR 053 by registry and filesystem sweep across all
+      repositories (no adr-054* file); owner acceptance reserved and
+      implementation NOT AUTHORIZED; would amend ADR-049 Decision 1
+      (terminal classes T3 and T4) and Decision 4 (fixed clarification
+      when a write is suspected), and in its final phase supersede the
+      rest of Decision 1; companion Spec 066.
