@@ -1,7 +1,7 @@
 # Spec 063 — Tasks
 
-Status: PROPOSED. No task starts before the spec is ACCEPTED
-(Constitution §42).
+Status: ACCEPTED 2026-12-15 (defaults of every open point); Phases 1–3
+authorized, Phase 4 owner-reserved.
 
 ## Phase 1 — CRM and Core
 - [ ] 1.1 Label declaration on `WritableTable` (own column, or through a

@@ -1248,9 +1248,12 @@ specifications:
       Before-and-after table for generic data writes
     repository: retriva-core
     path: specs/063-before-after-table
-    status: proposed
+    status: accepted
     allocated: "2026-12-15"
     notes: >-
+      owner-accepted 2026-12-15 at the proposed defaults of every open
+      point; implementation authorized through Phases 1 to 3; Phase 4
+      (cust_0007 rollout) owner-reserved.
       allocated in the single project-wide specification sequence per
       Constitution v1.2 §43 before first presentation as PROPOSED;
       verified next free number after Spec 062 by registry and

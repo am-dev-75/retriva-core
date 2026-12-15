@@ -1,6 +1,8 @@
 # Spec 063 — Before-and-After Table for Generic Data Writes
 
-- **Status:** PROPOSED — 2026-12-15.
+- **Status:** ACCEPTED — 2026-12-15, by the owner, at the proposed
+  defaults of every open point. Phases 1 to 3 are authorized; Phase 4
+  (rollout on `cust_0007`) is owner-reserved.
 - **Amends:** Spec 056 §8 (the preview of a `data.write_sql` item): the
   rows are shown as one table, and each row carries a readable label.
 - **Companion:** none expected.
