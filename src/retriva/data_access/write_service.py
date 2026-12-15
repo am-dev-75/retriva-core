@@ -330,6 +330,16 @@ def preview_rows(changes: Sequence[Mapping[str, Any]],
     non-empty column for an INSERT or DELETE).  Volatile columns are
     left out; stamped ones are shown."""
     rows: List[Dict[str, Any]] = []
+    # Spec 063 OP-1: a column that an UPDATE changes on some row of the
+    # item is shown on every updated row of that table, unchanged ones
+    # marked, so the person sees the current value next to the changes.
+    changed_somewhere: Dict[str, set] = {}
+    for c in changes:
+        if c["operation"] == "UPDATE":
+            before, after = c["before"] or {}, c["after"] or {}
+            changed_somewhere.setdefault(c["table"], set()).update(
+                k for k in set(before) | set(after)
+                if before.get(k) != after.get(k))
     for index, c in enumerate(changes):
         table = tables.get(c["table"])
         volatile = set(table.volatile) if table else set()
@@ -344,6 +354,9 @@ def preview_rows(changes: Sequence[Mapping[str, Any]],
                 continue
             b, a = before.get(column), after.get(column)
             if c["operation"] == "UPDATE" and b == a:
+                if column in changed_somewhere.get(c["table"], ()):
+                    cols.append({"column": column, "before": _json_value(b),
+                                 "after": _json_value(a), "changed": False})
                 continue
             if c["operation"] != "UPDATE" and (a if c["operation"] ==
                                                "INSERT" else b) is None:

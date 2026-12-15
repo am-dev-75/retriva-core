@@ -344,3 +344,22 @@ def test_full_read_views_need_read_all():
         assert split(["*"]) == (["biz.orgs", "crm.orgs"], [])
     finally:
         view_catalog.reset_catalog_for_tests()
+
+
+def test_spec063_unchanged_values_of_changed_columns_are_kept():
+    from retriva.data_access import write_service as ws
+    rows = ws.preview_rows([
+        {"table": "biz.orgs", "operation": "UPDATE",
+         "before": {"org_id": "o1", "city": None, "region": "R"},
+         "after": {"org_id": "o1", "city": "C", "region": "R"}},
+        {"table": "biz.orgs", "operation": "UPDATE",
+         "before": {"org_id": "o2", "city": "X", "region": None},
+         "after": {"org_id": "o2", "city": "X", "region": "S"}},
+    ], WRITABLE)
+    assert rows[0]["columns"] == [
+        {"column": "city", "before": None, "after": "C"},
+        {"column": "region", "before": "R", "after": "R", "changed": False}]
+    assert rows[1]["columns"] == [
+        {"column": "city", "before": "X", "after": "X", "changed": False},
+        {"column": "region", "before": None, "after": "S"}]
+
