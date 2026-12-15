@@ -1243,6 +1243,23 @@ specifications:
       (derived files: user and working files, in-page preview) and the
       workspace tool's output contract; no ADR change expected.
 
+  - number: "063"
+    title: >-
+      Before-and-after table for generic data writes
+    repository: retriva-core
+    path: specs/063-before-after-table
+    status: proposed
+    allocated: "2026-12-15"
+    notes: >-
+      allocated in the single project-wide specification sequence per
+      Constitution v1.2 §43 before first presentation as PROPOSED;
+      verified next free number after Spec 062 by registry and
+      filesystem sweep across all repositories (no other 063-* spec
+      directory); from the owner's request that a block-wise proposal
+      (city and region of 50 companies per block) show one clear table
+      of the situation before and after; would amend Spec 056 §8 (the
+      preview of a data.write_sql item); no ADR change expected.
+
 adrs:
   - number: "001"
     title: Generic session attachment processing
