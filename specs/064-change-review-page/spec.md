@@ -261,8 +261,14 @@ large change".
   old one struck through beside it; the "side by side" toggle gives the
   two Spec 063 columns.
 - **OP-2** Where the page lives. *Default:* in the WebUI, which brings
-  the session, theme and language. The alternative, a page served by
-  the CRM like the import review page, would need a second sign-in.
+  the session, theme and language. The alternative is a page served by
+  the CRM, like the import review page. That page calls the API without
+  credentials, so it works only while sign-in is off
+  (`RETRIVA_AUTH_PROVIDER=none`, as on `cust_0007`). With Entra sign-in
+  the token stays in the WebUI, and such a page would need a sign-in
+  mechanism of its own, which does not exist today. (Corrected
+  2026-12-15: the proposal said "a second sign-in"; the decision is
+  unchanged.)
 - **OP-3** The panel. *Default:* a summary with the link, keeping
   confirm and discard for small sets. The alternative would remove the
   actions from the panel entirely.
