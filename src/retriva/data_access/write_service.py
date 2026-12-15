@@ -255,15 +255,82 @@ def digest_changes(changes: Sequence[Mapping[str, Any]],
     ).encode()).hexdigest()
 
 
+def _label_ref(change: Mapping[str, Any], table) -> Tuple[str, Any]:
+    """Spec 063 R-1: ('own', value) or ('via', key) or ('', None)."""
+    row = (change["before"] if change["operation"] != "INSERT"
+           else change["after"]) or {}
+    if table is None:
+        return "", None
+    if table.label_column:
+        return "own", row.get(table.label_column)
+    if table.label_via:
+        return "via", row.get(table.label_via[0])
+    return "", None
+
+
+def row_labels(cur, changes: Sequence[Mapping[str, Any]],
+               tables: Mapping[str, catalog.WritableTable]
+               ) -> List[Optional[str]]:
+    """Spec 063 R-1: a readable name per change, from the values before
+    it (a new row: its own values).  A name through another table is
+    read in the caller's transaction, under its role and tenant, inside
+    a savepoint; any failure leaves the names out.  Never decides
+    anything."""
+    from psycopg2 import sql as pgsql
+    refs = [_label_ref(c, tables.get(c["table"])) for c in changes]
+    wanted: Dict[str, set] = {}
+    for c, (kind, value) in zip(changes, refs):
+        if kind == "via" and value is not None:
+            wanted.setdefault(tables[c["table"]].label_via[1], set()).add(
+                value)
+    found: Dict[Tuple[str, Any], str] = {}
+    for target_name, keys in wanted.items():
+        target = tables.get(target_name)
+        if (target is None or not target.label_column
+                or len(target.key) != 1):
+            continue
+        schema, name = target_name.split(".", 1)
+        try:
+            cur.execute("SAVEPOINT spec063_labels")
+            # The write group reads the declared columns of its tables.
+            cur.execute("SET LOCAL ROLE " + catalog.AGENT_DATA_WRITE_ROLE)
+            cur.execute(pgsql.SQL("SELECT {k}, {l} FROM {s}.{t} WHERE {k} "
+                                  "= ANY(%s)").format(
+                k=pgsql.Identifier(target.key[0]),
+                l=pgsql.Identifier(target.label_column),
+                s=pgsql.Identifier(schema), t=pgsql.Identifier(name)),
+                (sorted(keys, key=str),))
+            for key, label in cur.fetchall():
+                found[(target_name, key)] = label
+            cur.execute("RELEASE SAVEPOINT spec063_labels")
+        except Exception as exc:  # noqa: BLE001 — names are a convenience
+            _log.info("row labels skipped: %s", type(exc).__name__)
+            try:
+                cur.execute("ROLLBACK TO SAVEPOINT spec063_labels")
+            except Exception:  # noqa: BLE001
+                pass
+    out: List[Optional[str]] = []
+    for c, (kind, value) in zip(changes, refs):
+        if kind == "own":
+            out.append(None if value is None else str(value))
+        elif kind == "via" and value is not None:
+            label = found.get((tables[c["table"]].label_via[1], value))
+            out.append(None if label is None else str(label))
+        else:
+            out.append(None)
+    return out
+
+
 def preview_rows(changes: Sequence[Mapping[str, Any]],
-                 tables: Mapping[str, catalog.WritableTable]
+                 tables: Mapping[str, catalog.WritableTable],
+                 labels: Optional[Sequence[Optional[str]]] = None
                  ) -> List[Dict[str, Any]]:
     """Row-by-row view for the person who commits: the key and, per
     column, before → after (only changed columns for an UPDATE; every
     non-empty column for an INSERT or DELETE).  Volatile columns are
     left out; stamped ones are shown."""
     rows: List[Dict[str, Any]] = []
-    for c in changes:
+    for index, c in enumerate(changes):
         table = tables.get(c["table"])
         volatile = set(table.volatile) if table else set()
         before = c["before"] or {}
@@ -284,7 +351,10 @@ def preview_rows(changes: Sequence[Mapping[str, Any]],
             cols.append({"column": column, "before": _json_value(b),
                          "after": _json_value(a)})
         rows.append({"table": c["table"], "operation": c["operation"],
-                     "key": key, "columns": cols})
+                     "key": key, "columns": cols,
+                     # Spec 063 R-1: how the person recognizes the row.
+                     "label": (labels[index] if labels is not None
+                               and index < len(labels) else None)})
     return rows
 
 
@@ -593,7 +663,8 @@ class WriteService:
 
     def _run(self, checked: CheckedWrite, tenant: str, write_id: str,
              actor: str, *, keep: Optional[Callable[[Any, Execution],
-                                                    None]] = None
+                                                    None]] = None,
+             inspect: Optional[Callable[[Any, Execution], None]] = None
              ) -> Execution:
         if not self.writer_configured():
             raise DataAccessError("UNAVAILABLE", "generic writes are not "
@@ -614,6 +685,9 @@ class WriteService:
                                               write_id, actor)
                     if keep is not None:
                         keep(cur, execution)
+                    elif inspect is not None:
+                        # A preview reads more before it is rolled back.
+                        inspect(cur, execution)
                 except DataAccessError:
                     conn.rollback()
                     raise
@@ -660,7 +734,13 @@ class WriteService:
                                   "change in one line")
         checked = self._check(sql, principal)
         tenant = self._tenant(checked, core_tenant)
-        execution = self._run(checked, tenant, _new_write_id(), principal)
+        labels: List[Optional[str]] = []
+
+        def read_labels(cur, execution: Execution) -> None:
+            labels.extend(row_labels(cur, execution.changes, self._tables()))
+
+        execution = self._run(checked, tenant, _new_write_id(), principal,
+                              inspect=read_labels)
         self._bound(execution)
         if self._pending_rows is not None:
             already = int(self._pending_rows(core_tenant, session_id) or 0)
@@ -692,7 +772,8 @@ class WriteService:
             "digest": execution.digest,
             "row_count": len(execution.changes),
             "counts": counts,
-            "rows": preview_rows(execution.changes, tables),
+            "rows": preview_rows(execution.changes, tables,
+                                 labels or None),
             "warnings": warnings,
             "purpose": purpose,
             # Spec 061 R-6: the digest binds these rows, so the commit of

@@ -76,6 +76,12 @@ class WritableTable:
     #: Spec 061 R-6: every change of this table is sensitive (for example
     #: identifiers).
     always_sensitive: bool = False
+    #: Spec 063 R-1: how a changed row is named for the person.  Either a
+    #: column of this table (``label_column``, e.g. the legal name), or a
+    #: column holding the key of another writable table whose own
+    #: ``label_column`` names it (``label_via = (column, table)``).
+    label_column: Optional[str] = None
+    label_via: Optional[Tuple[str, str]] = None
 
     def __post_init__(self) -> None:
         if not _TABLE_RE.match(self.name):
@@ -139,6 +145,15 @@ class WritableTable:
         if unknown:
             raise ValueError(f"{self.name}: sensitive columns not among "
                              f"columns: {sorted(unknown)}")
+        if self.label_column is not None and self.label_column not in known:
+            raise ValueError(f"{self.name}: label_column not among the "
+                             f"columns: {self.label_column!r}")
+        if self.label_via is not None:
+            if (len(self.label_via) != 2
+                    or self.label_via[0] not in known
+                    or not _TABLE_RE.match(str(self.label_via[1]))):
+                raise ValueError(f"{self.name}: label_via must be (one of "
+                                 "the columns, '<schema>.<table>')")
 
     @property
     def filter_columns(self) -> Tuple[str, ...]:

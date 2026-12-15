@@ -725,3 +725,77 @@ def test_a_write_fills_only_empty_values(svc):
     finally:
         _admin_exec(svc.db, "UPDATE testw.items SET city = 'Milano' "
                     "WHERE item_id = 'item_3'")
+
+
+# -- Spec 063: a readable label per preview row -----------------------------------
+
+@pytest.fixture
+def svc_label(wdb):
+    from dataclasses import replace
+    catalog.reset_writable_catalog_for_tests()
+    view_catalog.reset_catalog_for_tests()
+    view_catalog.set_validation_result({})
+    catalog.register_writable_tables([
+        replace(ITEMS, label_column="name"),
+        replace(TAGS, label_via=("item_id", "testw.items"))])
+    service = WriteService(
+        wdb.settings,
+        limits=WriteLimits(statement_timeout_ms=2000, max_rows_per_item=3,
+                           max_rows_per_change_set=5),
+        can=default_role_checker(["data:WRITE"]),
+        pending_rows=lambda tenant, session: 0)
+    yield SimpleNamespace(service=service, db=wdb)
+    catalog.reset_writable_catalog_for_tests()
+    view_catalog.reset_catalog_for_tests()
+
+
+def _name(db, item_id):
+    return _rows(db, "SELECT name FROM testw.items WHERE item_id = %s",
+                 (item_id,))[0][0]
+
+
+def test_spec063_own_label_is_the_value_before_the_change(svc_label):
+    out = svc_label.service.preview(
+        sql="UPDATE testw.items SET name = 'Alfa Nuova' WHERE item_id = "
+            "'item_1'", purpose="rename", core_tenant=T, principal="owner",
+        session_id="s1")
+    [row] = out["rows"]
+    assert row["label"] == _name(svc_label.db, "item_1") != "Alfa Nuova"
+
+
+@pytest.mark.parametrize("sql", [
+    "UPDATE testw.tags SET tag = 'new' WHERE tag_id = 'tag_1'",
+    "INSERT INTO testw.tags (item_id, tag) VALUES ('item_1', 'vip')",
+    "DELETE FROM testw.tags WHERE tag_id = 'tag_1'",
+])
+def test_spec063_label_through_the_key_of_another_table(svc_label, sql):
+    out = svc_label.service.preview(sql=sql, purpose="tags", core_tenant=T,
+                                    principal="owner", session_id="s1")
+    assert [r["label"] for r in out["rows"]] == [_name(svc_label.db,
+                                                       "item_1")]
+
+
+def test_spec063_no_declaration_no_label(svc):
+    out = _preview(svc, "UPDATE testw.items SET city = 'Bari' WHERE "
+                        "item_id = 'item_1'")
+    assert [r["label"] for r in out["rows"]] == [None]
+    assert out["rows"][0]["key"] == {"item_id": "item_1"}
+
+
+def test_spec063_a_label_of_another_tenant_is_never_read(svc_label):
+    # tag_9 belongs to tenant-b: the statement does not see it at all.
+    with pytest.raises(Exception):
+        svc_label.service.preview(
+            sql="UPDATE testw.tags SET tag = 'x' WHERE tag_id = 'tag_9'",
+            purpose="other", core_tenant=T, principal="owner",
+            session_id="s1")
+
+
+def test_spec063_label_declarations_are_checked():
+    from dataclasses import replace
+    with pytest.raises(ValueError):
+        replace(ITEMS, label_column="nope")
+    with pytest.raises(ValueError):
+        replace(TAGS, label_via=("nope", "testw.items"))
+    with pytest.raises(ValueError):
+        replace(TAGS, label_via=("item_id", "not a table"))

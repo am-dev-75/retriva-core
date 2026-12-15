@@ -183,7 +183,8 @@ def test_preview_rows_show_changed_columns_only():
     assert rows == [{"table": "biz.orgs", "operation": "UPDATE",
                      "key": {"org_id": "o1"},
                      "columns": [{"column": "city", "before": "A",
-                                  "after": "B"}]}]
+                                  "after": "B"}],
+                     "label": None}]          # Spec 063: none declared
 
 
 def test_readiness_unchanged_when_off_and_reported_when_on(monkeypatch):
