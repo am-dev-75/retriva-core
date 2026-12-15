@@ -321,6 +321,21 @@ def row_labels(cur, changes: Sequence[Mapping[str, Any]],
     return out
 
 
+def _column_kind(table: Optional["catalog.WritableTable"], column: str) -> str:
+    """Spec 064 R-1: the declared class of a previewed column, so the
+    review page can hide technical fields.  It decides nothing else."""
+    if table is None:
+        return "other"
+    if column in table.key:
+        return "key"
+    if column in table.insert_columns or column in table.update_columns:
+        return "written"
+    for kind in ("derived", "stamped", "volatile"):
+        if column in getattr(table, kind):
+            return kind
+    return "other"
+
+
 def preview_rows(changes: Sequence[Mapping[str, Any]],
                  tables: Mapping[str, catalog.WritableTable],
                  labels: Optional[Sequence[Optional[str]]] = None
@@ -352,17 +367,19 @@ def preview_rows(changes: Sequence[Mapping[str, Any]],
         for column in sorted(set(before) | set(after)):
             if column in volatile or column == "tenant_id":
                 continue
+            kind = _column_kind(table, column)
             b, a = before.get(column), after.get(column)
             if c["operation"] == "UPDATE" and b == a:
                 if column in changed_somewhere.get(c["table"], ()):
                     cols.append({"column": column, "before": _json_value(b),
-                                 "after": _json_value(a), "changed": False})
+                                 "after": _json_value(a), "changed": False,
+                                 "kind": kind})
                 continue
             if c["operation"] != "UPDATE" and (a if c["operation"] ==
                                                "INSERT" else b) is None:
                 continue
             cols.append({"column": column, "before": _json_value(b),
-                         "after": _json_value(a)})
+                         "after": _json_value(a), "kind": kind})
         rows.append({"table": c["table"], "operation": c["operation"],
                      "key": key, "columns": cols,
                      # Spec 063 R-1: how the person recognizes the row.

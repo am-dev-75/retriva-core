@@ -183,7 +183,7 @@ def test_preview_rows_show_changed_columns_only():
     assert rows == [{"table": "biz.orgs", "operation": "UPDATE",
                      "key": {"org_id": "o1"},
                      "columns": [{"column": "city", "before": "A",
-                                  "after": "B"}],
+                                  "after": "B", "kind": "written"}],
                      "label": None}]          # Spec 063: none declared
 
 
@@ -357,9 +357,32 @@ def test_spec063_unchanged_values_of_changed_columns_are_kept():
          "after": {"org_id": "o2", "city": "X", "region": "S"}},
     ], WRITABLE)
     assert rows[0]["columns"] == [
-        {"column": "city", "before": None, "after": "C"},
-        {"column": "region", "before": "R", "after": "R", "changed": False}]
+        {"column": "city", "before": None, "after": "C", "kind": "written"},
+        {"column": "region", "before": "R", "after": "R", "changed": False,
+         "kind": "other"}]
     assert rows[1]["columns"] == [
-        {"column": "city", "before": "X", "after": "X", "changed": False},
-        {"column": "region", "before": None, "after": "S"}]
+        {"column": "city", "before": "X", "after": "X", "changed": False,
+         "kind": "written"},
+        {"column": "region", "before": None, "after": "S", "kind": "other"}]
+
+
+def test_spec064_each_column_carries_its_declared_kind():
+    from retriva.data_access import write_service as ws
+    rows = ws.preview_rows([
+        {"table": "biz.roles", "operation": "INSERT", "before": None,
+         "after": {"role_id": "r1", "org_id": "o1", "role": "LEAD",
+                   "created_at": "t"}},
+        {"table": "biz.orgs", "operation": "UPDATE",
+         "before": {"org_id": "o1", "name": "A", "norm": "a",
+                    "updated_by": "x", "updated_at": "t1"},
+         "after": {"org_id": "o1", "name": "B", "norm": "b",
+                   "updated_by": "y", "updated_at": "t2"}},
+        {"table": "biz.unknown", "operation": "UPDATE",
+         "before": {"c": 1}, "after": {"c": 2}},
+    ], WRITABLE)
+    kinds = [{c["column"]: c["kind"] for c in r["columns"]} for r in rows]
+    assert kinds[0]["role_id"] == "key" and kinds[0]["org_id"] == "written"
+    assert kinds[1] == {"name": "written", "norm": "derived",
+                        "updated_by": "stamped"}      # volatile left out
+    assert kinds[2] == {"c": "other"}
 

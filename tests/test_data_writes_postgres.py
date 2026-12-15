@@ -366,8 +366,9 @@ def test_preview_shows_exact_rows_and_writes_nothing(svc):
     by_key = {r["key"]["item_id"]: r for r in out["rows"]}
     cols = {c["column"]: c for c in by_key["item_1"]["columns"]}
     assert cols["city"] == {"column": "city", "before": "Roma",
-                            "after": "Torino"}
+                            "after": "Torino", "kind": "written"}
     assert cols["updated_by"]["after"] == "owner"   # stamped, shown
+    assert cols["updated_by"]["kind"] == "stamped"      # Spec 064 R-1
     assert all(c["column"] != "secret" for r in out["rows"]
                for c in r["columns"])
     assert _rows(svc.db, "SELECT city FROM testw.items WHERE item_id IN "
