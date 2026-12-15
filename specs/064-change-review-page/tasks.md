@@ -70,4 +70,32 @@ Deviations:
   native checkbox focus.
 
 ## Phase 4 — cust_0007 (owner-reserved)
-- [ ] 4.1 Rollback tags, rebuild, live check of item 12.
+- [x] 4.1 Rollback tags, rebuild, live check of item 12.
+
+## Gate record — Phase 4, cust_0007 (2026-12-15, at the owner's request)
+
+- Rollback tags: `retriva-core:pre-spec064`, `retriva-ingestion:pre-spec064`,
+  `retriva-gateway:pre-spec064`, `retriva-webui:pre-spec064`,
+  `retriva-core-base:pre-spec064`.
+- Rebuilt core, ingestion, worker, gateway and webui (no migration).
+  Every service is healthy; the bundle carries the page and the Gateway
+  carries `review_path`.
+- Live check in headless Chrome at 1809×1000 (counts only).
+  - **The owner's "Enrichment" set:** two address INSERT blocks, 50
+    rows in one table, "New" badges, action bar, no page scroll. These
+    items predate Specs 063/064, so they have no `label` and no `kind`:
+    every field is shown and every line is named by its key.
+  - **Acceptance item 12:** in the test conversation
+    `conv_acd9e2e0db19444b92f5c887a34620ac`, Retriva prepared one
+    3-row city/region update, and its answer carried the
+    `/changes/{id}` link. On the page that block shows the
+    organizations' names (no key labels) and only City and Region,
+    with no horizontal scroll.
+  - **Defect found live:** with 7 blocks the block list made the page
+    scroll by 176 px. Fixed in retriva-webui
+    `7c1a5e3c6c4594d6d86d49893b4f4e4e7fe00f68`, and the webui rebuilt;
+    the page scroll is now 0.
+  - **Clean-up:** the 3-row trial block was removed afterwards. The
+    test set is back to its 6 earlier blocks (6, 50, 50, 50, 50, 9
+    rows).
+
