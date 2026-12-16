@@ -43,6 +43,44 @@ _log = get_logger(__name__)
 DEFAULT_TTL = timedelta(hours=24)          # Spec 052 OP-4
 MAX_ITEMS = 50
 
+# The byte limits of the item columns (V001 CHECK constraints).  A
+# prepared change over a limit is refused as INVALID before anything is
+# stored, instead of failing in the database.
+COLUMN_LIMITS = {"args": 16384, "preview": 65536, "preconditions": 8192,
+                 "warnings": 8192}
+
+
+def _json_bytes(value: Any) -> int:
+    import json
+    return len(json.dumps(value, default=str).encode("utf-8"))
+
+
+def _check_sizes(clean: Dict[str, Any], prepared: PreparedChange) -> None:
+    """Refuse a prepared change whose stored form exceeds a column limit.
+
+    For a row preview the message names the number of rows per change
+    that fits, so the assistant can split the change.
+    """
+    sizes = {"args": _json_bytes(clean),
+             "preview": _json_bytes(dict(prepared.preview)),
+             "preconditions": _json_bytes(dict(prepared.preconditions)),
+             "warnings": _json_bytes(list(prepared.warnings))}
+    for column, size in sizes.items():
+        limit = COLUMN_LIMITS[column]
+        if size <= limit:
+            continue
+        rows = prepared.preview.get("rows") if column == "preview" else None
+        if isinstance(rows, list) and len(rows) > 1:
+            fit = max(1, int(len(rows) * limit * 0.9 / size))
+            raise PreparationInvalid(
+                f"The preview of these {len(rows)} rows is too large to "
+                f"store ({size} bytes, limit {limit}). Propose at most "
+                f"{fit} rows per change and split the rest into further "
+                "changes; nothing was prepared.")
+        raise PreparationInvalid(
+            f"The change is too large to store: its {column} is {size} "
+            f"bytes, limit {limit}. Make it smaller; nothing was prepared.")
+
 
 class ChangeSetError(Exception):
     code = "change_set_error"
@@ -202,6 +240,11 @@ class ChangeSetService:
         if not isinstance(prepared, PreparedChange):
             raise TypeError(f"{operation_id}: prepare must return "
                             "PreparedChange")
+        try:
+            _check_sizes(clean, prepared)
+        except PreparationInvalid:
+            self._count(f"proposal:{operation_id}:INVALID")
+            raise
         cs = self.current(tenant_id, session_id)
         if cs is None:
             now = self._clock()

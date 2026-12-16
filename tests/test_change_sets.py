@@ -355,3 +355,41 @@ def test_counters_are_content_free(env):
     keys = " ".join(env.service.counters())
     assert "new.example" not in keys and "acme" not in keys
     assert "proposal:demo.set_value:PREPARED" in env.service.counters()
+
+
+# --- a prepared change over a column limit -------------------------------------
+
+def _rows_module(rows):
+    def prepare(args, ctx):
+        return PreparedChange(
+            title="Insert rows",
+            preview={"kind": "data_rows",
+                     "rows": [{"label": f"Row {i}", "columns": [
+                         {"column": "note", "before": None,
+                          "after": "x" * 600}]} for i in range(rows)]},
+            preconditions={}, target_label=None)
+    return prepare
+
+
+def test_a_preview_over_the_limit_is_invalid_and_stores_nothing(env):
+    env.registry.register(Operation(decl("demo.insert_rows"),
+                                    _rows_module(200), lambda i, c: None))
+    with pytest.raises(PreparationInvalid) as err:
+        env.service.propose(tenant_id=T, session_id=S, principal_id="alice",
+                            operation_id="demo.insert_rows",
+                            args={"key": "k", "value": "v"})
+    message = str(err.value)
+    assert "Propose at most" in message and "nothing was prepared" in message
+    fit = int(message.split("Propose at most ")[1].split()[0])
+    assert 1 <= fit < 200
+    # No empty set is left behind.
+    assert env.service.current(T, S) is None
+
+
+def test_a_split_that_fits_is_prepared(env):
+    env.registry.register(Operation(decl("demo.insert_rows"),
+                                    _rows_module(90), lambda i, c: None))
+    out = env.service.propose(tenant_id=T, session_id=S, principal_id="alice",
+                              operation_id="demo.insert_rows",
+                              args={"key": "k", "value": "v"})
+    assert len(out.change_set.items) == 1
