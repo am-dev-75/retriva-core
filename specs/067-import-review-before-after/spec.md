@@ -1,7 +1,9 @@
 # Spec 067 — Import Review as Before and After
 
-- **Status:** PROPOSED — 2026-12-16. Owner acceptance pending; no
-  implementation authorized.
+- **Status:** ACCEPTED — 2026-12-16, by the owner, at the proposed
+  defaults of every open point (OP-1 to OP-3). Phases 1 to 5 are
+  authorized, including the `cust_0007` rollout (standing owner
+  instruction of 2026-12-15).
 - **Amends:**
   - Spec 054 §4: the import review page. Its "organization now and after
     commit" block becomes a table of the whole batch.
