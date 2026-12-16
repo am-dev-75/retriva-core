@@ -84,3 +84,39 @@ changes without asking.
     expiry in its tooltip and no "missing" text. A click opens the
     preview dialog with 36 rows and a Download button.
 
+
+## Revision 1 — closed sets in the note; correct review links (2026-12-16)
+
+- [x] Spec revision, owner-accepted: retriva-core
+  `bc1dcf6d3a48e57bc82d4077a9e6f76d25666e12`.
+- [x] Core, the list filtered by conversation: retriva-core
+  `916443f6d37a3c37a7f6ac949652771ab4aae2a0`.
+- [x] Gateway: retriva-gateway
+  - `efca5316d13cdf694b4933c93a278cee2ee26a0f`: block titles, the
+    closed-sets line, guidance, the link safety net;
+  - `0db8561e8499b00871ba73223a3fa43bbaa79547`: blocks of a discarded
+    set read NOT APPLIED;
+  - `8b52ee70919325fbc64d36f9b0e1a87a0bee86eb`: only clickable links
+    are corrected.
+- [x] WebUI, the page of a closed set links the open one: retriva-webui
+  `e54f25358d7fe0a62f0c91833638f725e7d33ae0`.
+- [x] Tests:
+  - Core: change-set suites pass, the full suite as before (1642
+    passed).
+  - Gateway: 1971 passed, 11 failed (the 11 known).
+  - WebUI: 210 passed, 5 failed (the 5 known); the build passes.
+- [x] `cust_0007` rollout. Rollback tags `pre-spec065r1` for Core,
+  ingestion, Gateway and WebUI.
+- [x] Live checks in the owner's conversation:
+  - **The note.** It lists the 5 pending address blocks and two closed
+    sets: the domains set, COMMITTED at 16:20 with its 3 blocks
+    APPLIED, and the earlier address set, DISCARDED.
+  - **Item 13.** Asked whether the domain blocks are still to confirm,
+    Retriva answered that they were committed at 16:20, and corrected
+    its earlier statement. It linked the open set.
+  - **Fix after that check.** In the same answer the model quoted the
+    old link as text to say it should not be used, and the safety net
+    had rewritten it. Only clickable links are corrected now.
+  - **Item 12.** The page of the discarded set shows "Le modifiche in
+    attesa di questa conversazione sono in un altro set · Apri",
+    linking the open set.
