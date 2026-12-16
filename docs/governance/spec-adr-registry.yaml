@@ -1294,6 +1294,9 @@ specifications:
     status: accepted
     allocated: "2026-12-15"
     notes: >-
+      revision 1 owner-accepted 2026-12-16: the pending-changes note
+      lists block titles and recently closed sets; review links are
+      corrected and the page of a closed set links the open one.
       owner-accepted 2026-12-15 at the proposed defaults of every open
       point; implementation authorized through Phases 1 to 3; Phase 4
       (cust_0007 rollout) owner-reserved.

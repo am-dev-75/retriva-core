@@ -149,6 +149,52 @@ Non-goals:
      pending";
    - a created file linked in an answer opens from the chat.
 
+Revision 1 (2026-12-16):
+
+9. The note lists each pending block with its title and row count, and
+   up to 3 change sets of the conversation closed in the last 24 hours,
+   each with its status, time and block titles and results. No row
+   values are included.
+10. The guidance says that a review link comes only from the note or
+    from this turn's tool results, never from earlier messages.
+11. An answer that links the review page of a closed set of the
+    conversation, while the conversation has an open set, is served
+    with the open set's link instead (Gateway test).
+12. The review page of a closed set whose conversation has an open set
+    shows "The pending changes of this conversation are in another
+    set · Open".
+13. On `cust_0007`, in the owner's conversation, asking whether the
+    domain blocks are still to confirm gets that they were committed.
+
+## Revision 1 — 2026-12-16, owner-accepted
+
+The owner reported two failures in one conversation:
+- Retriva kept saying that three blocks committed an hour earlier were
+  "still to confirm";
+- after a set was discarded and a new one prepared, Retriva linked the
+  discarded set, so the review page showed 6 blocks and the panel 5.
+
+The R-2 note gave only counts, so the model rebuilt the state of
+earlier proposals from the conversation, and copied an old link.
+
+R-2 is extended:
+- **Pending blocks.** The note lists each pending block: its title and
+  row count.
+- **Closed sets.** It also lists up to 3 sets of the conversation
+  closed (committed, discarded or expired) in the last 24 hours: the
+  status, the time, and each block's title and result. Core's set list
+  accepts a `session_id` filter for this.
+- **Links.** The guidance says that a review link comes only from the
+  note or from this turn's tool results, never from earlier messages.
+- **Gateway safety net.** Before an answer is served, a `/changes/{id}`
+  link to a closed set of the conversation is replaced with the open
+  set's link, when the conversation has one.
+- **Review page.** The page of a closed set shows a line that opens the
+  conversation's open set, when there is one.
+
+Titles are those of the proposals, as shown in the panel. Row values
+stay out of the note.
+
 ## 6. Open points (proposed defaults)
 
 - **OP-1** The link form. *Default:* `attachment:<id>`, the form the
