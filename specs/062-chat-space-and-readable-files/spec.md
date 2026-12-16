@@ -170,6 +170,105 @@ bar, the drawer, working files and the preview. The validator must pass.
    - the CSV of a saved query opens in the preview.
 9. The guide validator passes.
 
+Revision 1 (2026-12-16):
+
+10. Each file of the *Conversation files* panel has a "Remove" button.
+    After a confirmation that names the file, the file is deleted and
+    leaves the panel and the list of the conversation's files.
+11. On the next turn the context lists the removed file by name, as no
+    longer available. A tool call with its id gets "not available".
+12. Files the assistant created from a removed file stay, and are
+    removed one by one in the same way.
+13. The drawer can be resized by dragging its left edge, between 320 px
+    and 60% of the window. At 1280 px or wider the transcript narrows
+    to make room. Below 1280 px the drawer stays over the transcript,
+    at most 90% of the window.
+14. The edge is a focusable handle: the arrow keys change the width by
+    16 px, and a double click or Home restores 420 px. The width is
+    kept in the browser and survives a reload.
+
+## Revision 1 — 2026-12-16, owner-accepted
+
+The owner was about to upload a new file for enrichment. They wanted
+to remove the current one first, so that Retriva would not confuse the
+two, and found no way to do it from the WebUI. The Gateway and the WebUI
+client can already delete a conversation file, but no control uses
+them. Core deletes the file and its record, so nothing would tell the
+model that a file it used earlier is gone.
+
+The owner also asked that the right-hand panel be resizable, with the
+chat adapting to it.
+
+### R-8 Removing a conversation file
+
+- **The button.** In the *Conversation files* panel, each file has a
+  "Remove" button (a trash icon with a label for screen readers).
+- **Confirmation.** It asks: "Remove «name» from this conversation? The
+  file is deleted and Retriva can no longer use it. The data already
+  written to the CRM does not change." The choices are "Remove" and
+  "Cancel".
+- **Removal.** The WebUI calls the existing
+  `DELETE /api/v2/sessions/{session_id}/attachments/{attachment_id}`.
+  The panel and its count update.
+- **Core keeps a record.** Core deletes the file's content as today. It
+  keeps the record with the status `DELETED` and the time of removal.
+  The attachment list leaves deleted files out; with
+  `include_deleted=true` it returns them as well. Reading, previewing or
+  parsing a deleted file answers 404, as for an unknown file.
+- **What the model sees.** From the next turn, the Gateway adds one
+  trusted context line to the turn: "Files removed from this
+  conversation (no longer available; do not use them): «name» (removed
+  at 17:40)". At most 10 files are listed, the most recent first. A tool
+  call with a removed file's id gets the "not available" error that an
+  unknown id gets today.
+- **Created files stay.** Files the assistant created from a removed
+  file (*Files created*) are not removed with it. Each can be removed
+  with its own button, under the same rules.
+- **Pending changes stay.** A pending change prepared from the file is
+  not touched. Its preview already holds the values, and the person
+  decides it in the panel as before.
+
+### R-9 A resizable drawer
+
+- **Handle.** The drawer's left edge is a handle 6 px wide, with a
+  resize cursor. Dragging it changes the drawer's width.
+- **Limits.**
+  - At 1280 px of window width or more, the width ranges from 320 px to
+    60% of the window. The transcript and the composer narrow to make
+    room. The transcript keeps at least 480 px; past that point the
+    drawer stops growing.
+  - Below 1280 px the drawer stays over the transcript, as today. It
+    can be resized up to 90% of the window.
+- **Keyboard.** The handle can take focus (role `separator`,
+  `aria-valuenow` in px). The left and right arrows widen or narrow it
+  by 16 px. Home or a double click restores the default 420 px.
+- **Kept.** The width is kept in the browser (local storage), like the
+  collapsed conversation list (R-4). When the window shrinks, the kept
+  width is clamped to the new limits.
+- The review page (Spec 064) and the panels' content are unchanged. The
+  content follows the width: tables scroll sideways as today.
+
+### Open points of revision 1 (proposed defaults)
+
+- **OP-5** Should removing a file also remove the files created from
+  it? **Default: no.** They can hold the person's work; each is removed
+  on its own.
+- **OP-6** Keep the record of a removed file? **Default: yes**, with
+  its name, type and removal time, and none of its content. The record
+  ends with the conversation's own retention, like other records.
+- **OP-7** Drawer limits. **Default: 320 px to 60% of the window,
+  transcript at least 480 px, default 420 px.**
+
+### Phases of revision 1
+
+1. Core: the `DELETED` record, `include_deleted`, 404 on reads; tests.
+2. Gateway: the removed-files context line; tests.
+3. WebUI: the "Remove" button and confirmation; the resizable drawer;
+   tests; build.
+4. User guide: removing a file, resizing the drawer; validator.
+5. `cust_0007` rollout and live check: remove a file in a test
+   conversation, ask Retriva about it, resize the drawer.
+
 ## 6. Open points (proposed defaults)
 
 - OP-1 Drawer or inline expansion for the panels? **Default: drawer on

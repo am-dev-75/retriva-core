@@ -1229,6 +1229,9 @@ specifications:
     status: accepted
     allocated: "2026-12-14"
     notes: >-
+      revision 1 owner-accepted 2026-12-16 at the proposed defaults
+      (OP-5 to OP-7): a conversation file can be removed, the model is
+      told of removed files, and the drawer is resizable.
       owner-accepted 2026-12-14 at the proposed defaults of every open
       point; implementation authorized through Phases 1 to 4; Phase 5
       (cust_0007 rollout) owner-reserved.
