@@ -398,8 +398,9 @@ class AttachmentService:
             raise AttachmentExpiredError("Attachment has expired")
         return record
 
-    def list(self, session_id: str) -> List[AttachmentRecord]:
-        return self._store.list_attachments(session_id)
+    def list(self, session_id: str,
+             include_deleted: bool = False) -> List[AttachmentRecord]:
+        return self._store.list_attachments(session_id, include_deleted)
 
     def file_path(self, record: AttachmentRecord) -> Path:
         """Return the absolute path to the stored file (internal use only)."""
@@ -516,7 +517,11 @@ class AttachmentService:
                 path.unlink()
             except OSError:
                 pass
+        # Spec 062 revision 1: the content is gone; the record stays,
+        # DELETED with its removal time, so the assistant can be told.
+        from datetime import datetime, timezone
         self._store.update_attachment(
-            attachment_id, session_id, status=AttachmentStatus.DELETED
+            attachment_id, session_id, status=AttachmentStatus.DELETED,
+            removed_at=datetime.now(timezone.utc).isoformat(),
         )
-        return self._store.delete_attachment(attachment_id, session_id)
+        return True

@@ -143,6 +143,8 @@ class SessionStore:
     _ATTACHMENT_ADDED_COLUMNS = (
         ("origin", "TEXT NOT NULL DEFAULT 'UPLOAD'"),
         ("provenance", "TEXT"),
+        # Spec 062 revision 1: the removal time of a removed file.
+        ("removed_at", "TEXT"),
     )
 
     @classmethod
@@ -191,24 +193,34 @@ class SessionStore:
                 )
 
     def get_attachment(
-        self, attachment_id: str, session_id: str
+        self, attachment_id: str, session_id: str,
+        include_deleted: bool = False,
     ) -> Optional[AttachmentRecord]:
+        """A removed file (Spec 062 revision 1) reads as absent unless
+        ``include_deleted``."""
         with self._connect() as conn:
             row = conn.execute(
                 "SELECT * FROM session_attachments "
                 "WHERE attachment_id = ? AND session_id = ?",
                 (attachment_id, session_id),
             ).fetchone()
-        return self._row_to_attachment(row) if row else None
+        if row is None or (not include_deleted and row["status"]
+                           == AttachmentStatus.DELETED.value):
+            return None
+        return self._row_to_attachment(row)
 
-    def list_attachments(self, session_id: str) -> List[AttachmentRecord]:
+    def list_attachments(self, session_id: str,
+                         include_deleted: bool = False
+                         ) -> List[AttachmentRecord]:
         with self._connect() as conn:
             rows = conn.execute(
                 "SELECT * FROM session_attachments WHERE session_id = ? "
                 "ORDER BY upload_time ASC",
                 (session_id,),
             ).fetchall()
-        return [self._row_to_attachment(r) for r in rows]
+        return [self._row_to_attachment(r) for r in rows
+                if include_deleted
+                or r["status"] != AttachmentStatus.DELETED.value]
 
     def update_attachment(
         self,
@@ -220,9 +232,13 @@ class SessionStore:
         failure_info: Optional[str] = None,
         parsed_element_count: Optional[int] = None,
         parse_warnings: Optional[List[str]] = None,
+        removed_at: Optional[str] = None,
     ) -> Optional[AttachmentRecord]:
         sets: List[str] = []
         vals: list = []
+        if removed_at is not None:
+            sets.append("removed_at = ?")
+            vals.append(removed_at)
         if status is not None:
             sets.append("status = ?")
             vals.append(status.value)
@@ -239,7 +255,8 @@ class SessionStore:
             sets.append("parse_warnings = ?")
             vals.append(json.dumps(parse_warnings))
         if not sets:
-            return self.get_attachment(attachment_id, session_id)
+            return self.get_attachment(attachment_id, session_id,
+                                       include_deleted=True)
         vals.extend([attachment_id, session_id])
         with self._lock:
             with self._connect() as conn:
@@ -248,7 +265,8 @@ class SessionStore:
                     "WHERE attachment_id = ? AND session_id = ?",
                     vals,
                 )
-        return self.get_attachment(attachment_id, session_id)
+        return self.get_attachment(attachment_id, session_id,
+                                   include_deleted=True)
 
     def delete_attachment(self, attachment_id: str, session_id: str) -> bool:
         with self._lock:
@@ -291,6 +309,8 @@ class SessionStore:
                     else "UPLOAD") or "UPLOAD",
             provenance=(json.loads(row["provenance"])
                         if "provenance" in row.keys() and row["provenance"]
+                        else None),
+            removed_at=(row["removed_at"] if "removed_at" in row.keys()
                         else None),
         )
 

@@ -89,6 +89,9 @@ class AttachmentRecord(BaseModel):
     # workspace run, inputs with hashes).  Existing rows read as UPLOAD.
     origin: str = "UPLOAD"
     provenance: Optional[Dict[str, Any]] = None
+    # Spec 062 revision 1: when the person removed it (status DELETED;
+    # the content is gone, the record stays).
+    removed_at: Optional[str] = None
 
 
 class ParsedElement(BaseModel):

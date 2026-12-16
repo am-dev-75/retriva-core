@@ -88,6 +88,8 @@ def _attachment_to_response(rec: AttachmentRecord) -> dict:
         # Spec 053 (additive): UPLOAD, or DERIVED with how it was made.
         "origin": rec.origin or "UPLOAD",
         **_derived_fields(rec.provenance),
+        # Spec 062 revision 1: set for a removed file (include_deleted).
+        "removed_at": rec.removed_at,
     }
 
 
@@ -165,9 +167,10 @@ async def upload_attachment(
 
 
 @router.get("/{session_id}/attachments")
-async def list_attachments(session_id: str):
+async def list_attachments(session_id: str, include_deleted: bool = False):
     service = AttachmentService()
-    return [_attachment_to_response(r) for r in service.list(session_id)]
+    return [_attachment_to_response(r)
+            for r in service.list(session_id, include_deleted)]
 
 
 @router.get("/{session_id}/attachments/{attachment_id}")
