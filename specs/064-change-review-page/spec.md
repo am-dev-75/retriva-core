@@ -127,7 +127,8 @@ From top to bottom:
 Blocks are listed in a narrow column on the left (or a collapsible list
 below 1280 px). For each block: its title, operation, row count, state,
 sensitivity, and a checkbox for confirmation. Clicking a block filters
-the table to it; "All blocks" shows every row.
+the table to it; "All blocks" shows the rows of the checked blocks
+(revision 1, below).
 
 ### R-4 The table
 
@@ -233,8 +234,9 @@ large change".
    test, real CRM tables).
 2. `/changes/{id}` shows the set of the owner's session. Another
    principal's or tenant's set is "not found".
-3. "All blocks" shows every row of every block in one table, with the
-   block column. Choosing a block shows only its rows.
+3. "All blocks" shows the rows of every checked block in one table,
+   with the block column. Choosing a block shows only its rows.
+   (Revision 1: items 13–15.)
 4. "Only changed fields" and "show technical fields" behave as R-3/R-4.
    An INSERT shows new values only, with a "New" badge.
 5. Sort, text filter and the summary chips narrow the rows as stated.
@@ -254,6 +256,35 @@ large change".
 12. On `cust_0007`: Retriva's answer to a block-wise proposal links to
     the page. The page shows all blocks at 1809×1000 without horizontal
     scrolling for city and region.
+
+Revision 1 (2026-12-16):
+
+13. Unchecking a block removes its rows from the "All blocks" table, and
+    checking it again brings them back. While the set is open, a line
+    above the table counts the hidden rows and blocks, with a "Show"
+    action that brings them back into the view without checking them.
+14. Choosing an unchecked block shows its rows, with the notice that it
+    is not selected for confirmation.
+15. The summary chips and the CSV download follow the rows in view.
+
+## Revision 1 — 2026-12-16, owner-accepted
+
+The owner found that unchecking a block left its rows in the table, so
+the table did not match what "Confirm selected" applies. The checkbox
+still selects the blocks to confirm; the table now follows it:
+
+- with "All blocks", the table shows the rows of the checked blocks;
+- a line above the table, e.g. "142 rows of 1 excluded block hidden ·
+  Show", keeps the excluded rows visible on request, so no row
+  disappears without a trace;
+- choosing an unchecked block still shows its rows, with the notice
+  "This block is not selected for confirmation";
+- the counters of the summary strip (rows, companies, changed fields,
+  sensitive rows) and the CSV download follow the rows in view.
+
+A committed or discarded set has nothing to select, so every block's
+rows stay in view, as before. The actions and their rules (R-5) are
+unchanged.
 
 ## 6. Open points (proposed defaults)
 
