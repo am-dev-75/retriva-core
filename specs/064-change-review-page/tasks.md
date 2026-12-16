@@ -99,3 +99,19 @@ Deviations:
     test set is back to its 6 earlier blocks (6, 50, 50, 50, 50, 9
     rows).
 
+
+## Revision 1 — the table follows the block checkboxes (2026-12-16)
+
+- [x] Spec revision, owner-accepted: retriva-core
+  `94e623d2d89ebf3a98a01ee5c951e99267101208`.
+- [x] WebUI: retriva-webui `663945b6f6e7608ab0dbad547483d4af7e7cdcd1`
+  (items 13–15; 3 new tests). The WebUI suite has 207 passed and 5
+  failed; the same 5 fail without this change. The build passes.
+- [x] `cust_0007` rollout:
+  - Rollback tag `retriva-webui:pre-spec064r1`.
+  - The served bundle carries the change.
+  - Live check, with a headless browser, on the set from the owner's
+    report, now COMMITTED: no checkbox, no hidden-rows line, and all
+    442 rows counted, as expected for a closed set.
+  - The open-set behavior (items 13–15) is covered by the tests. No
+    open set was available.
