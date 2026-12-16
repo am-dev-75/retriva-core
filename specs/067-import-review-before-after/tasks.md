@@ -29,7 +29,7 @@
   `0318bc7859cf2a30344eff1d56838705158e041a` (`erp-import`, it and en).
   The validator reports it valid.
 - [x] Tests:
-  - CRM: 13 new tests in `tests/test_spec067_import_review_model.py`,
+  - CRM: 12 new tests in `tests/test_spec067_import_review_model.py`,
     covering among others:
     - the model writes nothing, on a company and on a campaign-history
       batch;
