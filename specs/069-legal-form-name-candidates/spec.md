@@ -1,7 +1,7 @@
 # Spec 069 — Import Candidates That Differ Only by Legal Form
 
-- **Status:** PROPOSED — 2026-12-16. Owner acceptance reserved;
-  implementation not authorized.
+- **Status:** ACCEPTED — 2026-12-16, by the owner, at the proposed
+  defaults of OP-1, OP-2 and OP-3. Implementation authorized.
 - **Amends:**
   - the import matcher, rungs 6 and 7 (name-based candidates). These
     serve the ERP, generic and campaign-history imports;
