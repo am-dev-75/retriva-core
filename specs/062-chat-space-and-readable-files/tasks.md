@@ -112,3 +112,37 @@ Deviations:
   - The 6-row trial block of the earlier turn overlaps the first full
     block; the assistant said so and asked the owner to discard one.
 
+
+## Revision 1 — removing a file; resizable drawer (2026-12-16)
+
+| Repository | Commit | Content |
+|---|---|---|
+| retriva-core | `8195fe95eac4fcd47db6f4dd1f7a5f7d35968f4d` | Spec revision, owner-accepted (OP-5 to OP-7 at defaults) |
+| retriva-core | `cbd2b165b5ef73d46192cee918c81a2b411a55f1` | Phase 1: DELETED record with `removed_at`, `include_deleted`, reads 404 |
+| retriva-gateway | `5c4603c8fc0281e7a21adea89cc2713e95c85b6b` | Phase 2: removed-files context line |
+| retriva-webui | `7487fcf99197e25da907edce165344cd6d6dc2b6` | Phase 3: Remove button and confirmation; resizable drawer |
+| retriva-user-guide | `8383719b8c750bea2b8c988fb550a4eeca8285ae` | Phase 4: `attach-company-list` (it, en) |
+
+- [x] Tests:
+  - Core: 2 new; suite 1646 passed, 23 failed, 13 errors (as before).
+  - Gateway: 2 new; suite 1973 passed, 11 failed (the 11 known).
+  - WebUI: 5 new, one updated; suite 215 passed, 5 failed (the 5
+    known); the build passes.
+  - Guide validator: valid.
+- [x] Phase 5, `cust_0007`. Rollback tags `pre-spec062r1` for Core,
+  ingestion, Gateway and WebUI. Live checks, in a test conversation
+  with a synthetic two-row CSV, deleted afterwards:
+  - **API.** Removal answers 204. The list is then empty, and the
+    download answers 404.
+  - **Item 11.** Asked about the file, Retriva said it was removed at
+    18:50, cannot be read, and should be attached again.
+  - **Item 10.** In a headless browser, the panel's Remove asks
+    "Rimuovere «test-lista-062.csv» da questa conversazione? …". After
+    confirming, the file leaves the panel, the bar button goes, and the
+    Core list is empty.
+  - **Items 13 and 14,** at 1809 px:
+    - the drawer opens at 420 px, with the transcript at 825 px;
+    - ten ArrowLeft give 580 px and a transcript of 665 px;
+    - Home gives 420 px;
+    - a mouse drag of 250 px gives 670 px, kept in local storage and
+      after a reload.
