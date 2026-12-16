@@ -1404,15 +1404,15 @@ specifications:
       Plain-language hints on every page and an end-of-answer sound
     repository: retriva-core
     path: specs/070-plain-hints-and-answer-sound
-    status: proposed
+    status: accepted
     allocated: "2026-12-16"
     notes: >-
       allocated in the single project-wide specification sequence per
       Constitution v1.2 §43 before first presentation as PROPOSED;
       verified next free number after Spec 069 by registry and
       filesystem sweep across all repositories (no 070-* spec
-      directory); owner acceptance reserved and implementation NOT
-      AUTHORIZED; from the owner's request of 2026-12-16 for a bubble
+      directory); accepted by the owner on 2026-12-16 at the defaults of
+      OP-1 to OP-3; from the owner's request of 2026-12-16 for a bubble
       on every graphic element explaining its function in plain words
       to users without IT skills, and for an option that sounds a beep
       when Retriva finishes an answer; WebUI and guide only, no ADR

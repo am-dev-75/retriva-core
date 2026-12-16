@@ -1,7 +1,7 @@
 # Spec 070 — Plain-Language Hints on Every Page and an End-of-Answer Sound
 
-- **Status:** PROPOSED — 2026-12-16. Owner acceptance reserved;
-  implementation not authorized.
+- **Status:** ACCEPTED — 2026-12-16, by the owner, at the proposed
+  defaults of OP-1, OP-2 and OP-3. Implementation authorized.
 - **Amends:** the WebUI settings page (a new section). No API, Gateway
   or CRM change.
 - **Repositories:**
