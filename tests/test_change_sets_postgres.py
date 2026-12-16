@@ -97,6 +97,14 @@ def test_rls_isolates_tenants(env):
         c.tenant_id == T2 for c in env.service.list_sets(T2))
 
 
+def test_list_filters_by_conversation(env):
+    """Spec 065 revision 1."""
+    cs = _propose(env, session="sess-list-a").change_set
+    _propose(env, session="sess-list-b")
+    only = env.service.list_sets(T, 10, "sess-list-a")
+    assert [c.change_set_id for c in only] == [cs.change_set_id]
+
+
 def test_missing_tenant_context_fails_closed(env):
     from retriva.infrastructure.postgres.tenant import TenantContextMissing
     with pytest.raises(TenantContextMissing):

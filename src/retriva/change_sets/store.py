@@ -33,7 +33,8 @@ class ChangeSetStore(Protocol):
 
     def get(self, tenant_id: str, change_set_id: str) -> Optional[ChangeSet]: ...
 
-    def list_sets(self, tenant_id: str, limit: int = 50) -> List[ChangeSet]: ...
+    def list_sets(self, tenant_id: str, limit: int = 50,
+                  session_id: Optional[str] = None) -> List[ChangeSet]: ...
 
     def transition(self, tenant_id: str, change_set_id: str,
                    from_status: SetStatus, to_status: SetStatus,
@@ -92,10 +93,11 @@ class InMemoryChangeSetStore:
             cs = self._visible(tenant_id, change_set_id)
             return copy.deepcopy(cs) if cs is not None else None
 
-    def list_sets(self, tenant_id, limit=50):
+    def list_sets(self, tenant_id, limit=50, session_id=None):
         with self._lock:
             sets = [copy.deepcopy(cs) for cs in self._sets.values()
-                    if cs.tenant_id == tenant_id]
+                    if cs.tenant_id == tenant_id
+                    and (session_id is None or cs.session_id == session_id)]
         return sorted(sets, key=lambda c: c.created_at, reverse=True)[:limit]
 
     def transition(self, tenant_id, change_set_id, from_status, to_status,

@@ -194,12 +194,14 @@ def current(request: Request,
 
 @router.get("")
 def list_change_sets(request: Request,
-                     limit: int = Query(default=50, ge=1, le=200)):
+                     limit: int = Query(default=50, ge=1, le=200),
+                     session_id: Optional[str] = Query(
+                         default=None, min_length=1, max_length=128)):
     _enabled()
     _principal(request)
     service = get_change_set_service()
     return [_summary(cs) for cs in service.list_sets(_tenant(request),
-                                                     limit)]
+                                                     limit, session_id)]
 
 
 @router.get("/{change_set_id}")

@@ -201,8 +201,10 @@ class ChangeSetService:
             raise ChangeSetNotFound(change_set_id)
         return cs
 
-    def list_sets(self, tenant_id: str, limit: int = 50) -> List[ChangeSet]:
-        return self._store.list_sets(tenant_id, limit)
+    def list_sets(self, tenant_id: str, limit: int = 50,
+                  session_id: Optional[str] = None) -> List[ChangeSet]:
+        # Spec 065 revision 1: the sets of one conversation.
+        return self._store.list_sets(tenant_id, limit, session_id)
 
     def preview_hash_of(self, change_set: ChangeSet) -> str:
         return preview_hash(change_set.items)

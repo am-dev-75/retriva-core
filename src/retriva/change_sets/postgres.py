@@ -142,11 +142,13 @@ class PostgresChangeSetStore:
                         "WHERE change_set_id = %s", (change_set_id,))
             return self._load(cur, cur.fetchone())
 
-    def list_sets(self, tenant_id, limit=50):
+    def list_sets(self, tenant_id, limit=50, session_id=None):
         with self._tx(tenant_id) as cur:
             cur.execute("SELECT * FROM change_sets.sets "
+                        "WHERE (%s::text IS NULL OR session_id = %s) "
                         "ORDER BY created_at DESC LIMIT %s",
-                        (max(1, min(int(limit), 200)),))
+                        (session_id, session_id,
+                         max(1, min(int(limit), 200))))
             rows = cur.fetchall()
             return [self._load(cur, r) for r in rows]
 

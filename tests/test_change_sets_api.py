@@ -194,3 +194,15 @@ def test_core_app_mounts_the_routes():
     paths = set(app.openapi()["paths"])   # included routers are nested
     assert "/api/v2/change-sets/{change_set_id}/commit" in paths
     assert "/api/v2/change-sets/proposals" in paths
+
+
+def test_list_filters_by_conversation(env):
+    """Spec 065 revision 1: the sets of one conversation."""
+    client, _ = env
+    a = _propose(client, session="s1").json()["change_set"]["change_set_id"]
+    b = _propose(client, session="s2").json()["change_set"]["change_set_id"]
+    every = client.get("/api/v2/change-sets", headers=USER).json()
+    assert {s["change_set_id"] for s in every} == {a, b}
+    only = client.get("/api/v2/change-sets?session_id=s2&limit=5",
+                      headers=USER).json()
+    assert [s["change_set_id"] for s in only] == [b]
