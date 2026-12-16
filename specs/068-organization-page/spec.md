@@ -1,7 +1,9 @@
 # Spec 068 — Organization Page in the DBH
 
-- **Status:** PROPOSED — 2026-12-16. Owner acceptance reserved;
-  implementation not authorized.
+- **Status:** ACCEPTED — 2026-12-16, by the owner, at the proposed
+  defaults of every open point (OP-1 to OP-3). Phases 1 to 5 are
+  authorized, including the `cust_0007` rollout (standing owner
+  instruction of 2026-12-15).
 - **Amends:** Spec 067 R-3. The *Company in the DBH* column links to the
   new page.
 - **Companion:** none expected.
