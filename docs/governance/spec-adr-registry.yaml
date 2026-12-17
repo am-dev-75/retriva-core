@@ -1420,7 +1420,7 @@ specifications:
 
   - number: "071"
     title: >-
-      Manual financial scores and a write path for every DBH table
+      Full manual control of the DBH, starting with financial scores
     repository: retriva-core
     path: specs/071-manual-financial-scores-and-write-paths
     status: proposed
@@ -1434,8 +1434,13 @@ specifications:
       refused to record four financial scores given in chat
       ("Retriva non ha ancora un'operazione per farlo"), and that such
       blocks keep recurring after Spec 061; amends Spec 056 §5.3 and
-      Spec 061 R-8 for the financial-score tables; an addendum to
-      ADR-053 may be needed for the write-path registry.
+      Spec 061 R-8 for the financial-score tables; revision 2 of
+      2026-12-17 follows the owner's rule that a user with sufficient
+      rights must be able to modify manually everything in the DBH:
+      every table gets a manual write path, protected records change
+      through an audited correction mode, and amends Spec 056 §5.3,
+      Spec 061 R-8 and OP-6, Spec 038, Spec 049 and the ACP freeze
+      rules; an addendum to ADR-053 is expected.
 
 adrs:
   - number: "001"
