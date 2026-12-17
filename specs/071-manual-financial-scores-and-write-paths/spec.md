@@ -1,6 +1,8 @@
 # Spec 071 — Full Manual Control of the DBH, Starting with Financial Scores
 
-- **Status:** PROPOSED — 2026-12-17, revision 2.
+- **Status:** ACCEPTED — 2026-12-17, by the owner, revision 2 at the
+  proposed defaults of OP-1 to OP-5. Implementation authorized.
+- **History:** proposed 2026-12-17.
   - Revision 1 left some tables "system only".
   - The owner then stated the rule this revision implements: "a user
     with sufficient rights must be able to modify manually everything

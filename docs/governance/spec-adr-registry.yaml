@@ -1423,7 +1423,7 @@ specifications:
       Full manual control of the DBH, starting with financial scores
     repository: retriva-core
     path: specs/071-manual-financial-scores-and-write-paths
-    status: proposed
+    status: accepted
     allocated: "2026-12-17"
     notes: >-
       allocated in the single project-wide specification sequence per
@@ -1440,7 +1440,8 @@ specifications:
       every table gets a manual write path, protected records change
       through an audited correction mode, and amends Spec 056 §5.3,
       Spec 061 R-8 and OP-6, Spec 038, Spec 049 and the ACP freeze
-      rules; an addendum to ADR-053 is expected.
+      rules; an addendum to ADR-053 is expected; accepted by the owner
+      on 2026-12-17 at the defaults of OP-1 to OP-5.
 
 adrs:
   - number: "001"
